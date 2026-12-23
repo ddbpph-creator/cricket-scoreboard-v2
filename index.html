@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>16:9 Cricket Broadcast v16 — All Leagues & Live Motion</title>
+  <style>
+    :root {
+      --bg: #050a14; --panel: #0d172a; --line: #243e6b;
+      --cyan: #00c8ff; --gold: #f5b942; --green: #15a852;
+      --orange: #d96b12; --red: #e02444; --text: #f5f8ff; --muted: #9eb3d4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
+    html, body { background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 500;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+      background: #091222; border-bottom: 1px solid var(--line); padding: 7px 8px;
+    }
+    .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    button, select, input, textarea {
+      background: #142544; color: var(--text); border: 1px solid #2d4d82;
+      border-radius: 5px; padding: 5px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    input, textarea { cursor: text; }
+    button.active { background: var(--cyan); color: #051120; border-color: var(--cyan); }
+    button.gold { background: var(--gold); color: #191202; border-color: var(--gold); }
+    button.ok { background: var(--green); color: #fff; border-color: var(--green); }
+    button.danger { background: var(--red); color: #fff; border-color: var(--red); }
+
+    .stage { width: 100%; padding: 10px; background: #040811; border-bottom: 1px solid var(--line); overflow: hidden; }
+    #box {
+      position: relative; width: 100%; max-width: 960px; aspect-ratio: 16 / 9;
+      margin: 0 auto; border: 2px solid var(--gold); border-radius: 6px;
+      overflow: hidden; background: #071326; box-shadow: 0 12px 28px rgba(0,0,0,.75);
+      transform: translate(0px, 0px) scale(1); transform-origin: top center; touch-action: none;
+    }
+    .drag-tag {
+      position: absolute; top: 5px; left: 5px; z-index: 60;
+      background: rgba(0,0,0,.82); color: var(--gold); border: 1px solid var(--gold);
+      border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: 800; cursor: move;
+    }
+    body.clean-mode .drag-tag, body.overlay-only .drag-tag,
+    body.clean-mode .card-strip, body.overlay-only .card-strip,
+    body.clean-mode .deck, body.overlay-only .deck { display: none; }
+
+    /* Motion Animations */
+    @keyframes spinRing { to { transform: rotate(360deg); } }
+    @keyframes floatSoft { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-2px); } }
+    @keyframes plateFlip { 0% { transform: rotateX(85deg); opacity: .2; } 100% { transform: rotateX(0deg); opacity: 1; } }
+
+    .flag-orbit {
+      position: relative; width: clamp(26px, 3.8vw, 42px); height: clamp(26px, 3.8vw, 42px);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .flag-orbit::before {
+      content: ""; position: absolute; inset: -2px; border-radius: 50%;
+      border: 2px dashed var(--gold); animation: spinRing 5s linear infinite;
+    }
+    .flag-disc {
+      width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+      background: #10264a; border: 1px solid var(--cyan);
+      display: flex; align-items: center; justify-content: center;
+      font-size: clamp(8px, 1vw, 11px); font-weight: 900; color: #fff;
+    }
+    .flag-disc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .flip-plate { animation: plateFlip .42s ease-out; transform-style: preserve-3d; }
+
+    /* Layout 1: 16:9 Broadcast */
+    .l1 { height: 100%; display: grid; grid-template-rows: 21% 12% 33% 21% 13%; }
+    .l1-top {
+      display: grid; grid-template-columns: 1.3fr .8fr 1.3fr; align-items: center;
+      background: linear-gradient(90deg, #1b0e08, #2c1b0f, #112340); padding: 0 8px; gap: 6px;
+    }
+    .team-side { display: flex; align-items: center; gap: 6px; font-weight: 900; min-width: 0; animation: floatSoft 3.2s ease-in-out infinite; }
+    .score-num { font-size: clamp(16px, 3vw, 32px); color: #fff; white-space: nowrap; }
+    .ev-center {
+      height: 100%; display: flex; align-items: center; justify-content: center;
+      background: #0a172b; border-left: 2px solid var(--gold); border-right: 2px solid var(--gold);
+      font-size: clamp(12px, 2vw, 22px); font-weight: 900; color: var(--gold); text-align: center; padding: 0 4px;
+    }
+    .l1-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--orange); padding: 0 8px; font-size: clamp(9px, 1.35vw, 14px); font-weight: 900;
+    }
+    .l1-mid { display: grid; grid-template-columns: 1.62fr 1fr; min-height: 0; }
+    .l1-left { display: grid; grid-template-rows: 34% 38% 28%; min-height: 0; }
+    .bat-row {
+      display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 6px;
+      background: linear-gradient(90deg, #1b2d4a, #2f4e7d); padding: 0 6px; font-weight: 900;
+      font-size: clamp(10px, 1.5vw, 16px);
+    }
+    .real-face {
+      width: 34px; height: 34px; border-radius: 4px; object-fit: cover; object-position: top center;
+      border: 1px solid var(--gold); background: #0e2242; display: block;
+    }
+    .face-fallback {
+      width: 34px; height: 34px; border-radius: 4px; border: 1px solid var(--gold);
+      background: #0e2242; color: var(--gold); font-size: 10px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .strike-bar {
+      background: repeating-linear-gradient(45deg, #13a852, #13a852 14px, #0f8f45 14px, #0f8f45 28px);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 10px;
+      font-weight: 900; font-size: clamp(11px, 1.8vw, 20px); letter-spacing: 1px;
+    }
+    .proj-bar {
+      background: #091426; border-top: 1px solid #2b4d82;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 8px;
+      font-size: clamp(9px, 1.2vw, 13px); color: var(--gold); font-weight: 800; gap: 6px;
+    }
+    .l1-ww {
+      position: relative; border-left: 2px solid #356e40; overflow: hidden;
+      background: radial-gradient(circle at center, #2c7a2a 0%, #14351c 75%);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ww-top {
+      position: absolute; top: 4px; left: 6px; right: 6px; z-index: 3;
+      display: flex; justify-content: space-between; align-items: center; gap: 4px;
+      font-size: clamp(8px, 1.05vw, 11px); font-weight: 900;
+    }
+    .keeper-chip {
+      display: flex; align-items: center; gap: 4px; background: rgba(6,16,32,.9);
+      border: 1px solid var(--gold); border-radius: 4px; padding: 1px 6px;
+    }
+    .field-ring {
+      position: relative; z-index: 2; width: 64%; aspect-ratio: 1 / 1; border-radius: 50%;
+      border: 2px solid #96eb75; background: rgba(44,122,42,.75);
+      display: flex; align-items: center; justify-content: center; margin-top: 10px;
+    }
+    .field-ring::before {
+      content: ""; position: absolute; inset: -4px; border-radius: 50%;
+      border: 1.5px dashed rgba(245,185,66,.75); animation: spinRing 12s linear infinite;
+    }
+    .pitch-strip { width: 17%; height: 54%; background: #d9b46a; border-radius: 2px; }
+    .bnd-dot {
+      position: absolute; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--gold); color: #050a14; font-size: 9px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; top: -8px; left: 50%; transform: translateX(-50%);
+    }
+    .l1-bowl {
+      display: grid; grid-template-columns: 42px 1fr 1.15fr; align-items: center;
+      background: #0a1629; border-top: 2px solid var(--gold); padding: 0 6px; gap: 6px;
+      font-size: clamp(9px, 1.25vw, 13px); font-weight: 800;
+    }
+    .l1-ticker {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #040912; border-top: 1px solid #233c66; padding: 0 8px; gap: 6px;
+      font-size: clamp(9px, 1.2vw, 13px); font-weight: 900; overflow: hidden;
+    }
+    .reel { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+    .b-dot {
+      width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+      background: #1b335c; font-size: 10px; font-weight: 900;
+    }
+    .b-dot.f4 { background: #0099ff; } .b-dot.f6 { background: #7b2cbf; } .b-dot.fw { background: #d90429; }
+
+    .l2, .l3, .l4 { height: 100%; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+    .l2 { background: linear-gradient(135deg, #081326, #13284a); }
+    .l3 { background: linear-gradient(135deg, #0b1220, #231836); }
+    .l4 { background: linear-gradient(180deg, #0c1b33, #070e1a); border-bottom: 5px solid var(--green); }
+
+    .fullbox-card {
+      position: absolute; inset: 0; z-index: 45;
+      background: linear-gradient(135deg, #071327, #0e2447);
+      padding: 16px 20px; display: none; flex-direction: column; justify-content: space-between;
+    }
+    .fullbox-card.show { display: flex; }
+    .fullbox-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 2px solid var(--gold); padding-bottom: 6px;
+      font-size: clamp(14px, 2.2vw, 24px); font-weight: 900; color: var(--gold);
+    }
+    .xi-full-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: auto 0; }
+    .xi-full-item {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(5,13,28,.88); border: 1px solid #355d9e; border-radius: 6px;
+      padding: 5px 7px; font-size: clamp(10px, 1.3vw, 14px); font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .xi-full-item img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; object-position: top center; flex-shrink: 0; }
+    .center-hero { margin: auto; text-align: center; font-size: clamp(20px, 3.8vw, 44px); font-weight: 900; }
+    .center-sub { margin-top: 8px; font-size: clamp(12px, 1.8vw, 22px); color: var(--cyan); font-weight: 800; }
+
+    .card-strip { display: flex; flex-wrap: wrap; gap: 4px; padding: 7px 10px; background: #0a1426; border-bottom: 1px solid var(--line); }
+    .deck { max-width: 1120px; margin: 10px auto; padding: 0 10px 36px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin-top: 8px; }
+    .edit-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); font-weight: 700; }
+    .pad { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .pad button { min-width: 50px; padding: 9px 11px; font-size: 13px; }
+    .row { display: flex; justify-content: space-between; align-items: center; background: #08101f; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-top: 5px; font-size: 12px; }
+    .toast {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      background: #0e2447; border: 1px solid var(--gold); color: var(--gold);
+      padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 800; display: none; z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast"></div>
+
+  <div class="topbar">
+    <div class="grp">
+      <button class="sb-btn" data-l="1" onclick="setLayout(1)">1</button>
+      <button class="sb-btn" data-l="2" onclick="setLayout(2)">2</button>
+      <button class="sb-btn" data-l="3" onclick="setLayout(3)">3</button>
+      <button class="sb-btn" data-l="4" onclick="setLayout(4)">4</button>
+      <button class="gold" onclick="cycleLayout()">Cycle 1-4</button>
+      <button id="modeBtn" onclick="toggleMode()">Mode: MANUAL</button>
+      <button onclick="toggleClean()">Clean Mode</button>
+      <select id="seasonSel" onchange="state.season=this.value;saveLive();render();">
+        <option>2027</option><option selected>2026</option><option>2025</option>
+      </select>
+    </div>
+    <div class="grp">
+      <button class="ok" onclick="savePreset()">Save</button>
+      <button onclick="copyOverlayURL()">Copy URL</button>
+      <button onclick="zoomBox(-0.06)">-</button>
+      <button onclick="zoomBox(0.06)">+</button>
+      <button onclick="resetBox()">Reset</button>
+    </div>
+  </div>
+
+  <div class="card-strip">
+    <button onclick="toggleFullCard('XI')">Squad (15-16)</button>
+    <button onclick="toggleFullCard('TOSS')">Toss</button>
+    <button onclick="toggleFullCard('H2H')">H2H</button>
+    <button onclick="toggleFullCard('PARTNERSHIP')">Partnership</button>
+    <button onclick="toggleFullCard('TIMEOUT')">Timeout</button>
+    <button onclick="toggleFullCard('FINALE')">Finale</button>
+    <button class="danger" onclick="closeFullCard()">Scoreboard</button>
+  </div>
+
+  <div class="stage">
+    <div id="box">
+      <div class="drag-tag" id="dragTag">DRAG 16:9</div>
+      <div id="sb-view" style="height:100%;"></div>
+      <div id="fullCard" class="fullbox-card"></div>
+    </div>
+  </div>
+
+  <div class="deck">
+    <div class="panel">
+      <div class="grp" style="justify-content:space-between;">
+        <div class="grp">
+          <select id="leagueSel" onchange="onLeagueChange(this.value)"></select>
+          <select id="teamASel" onchange="onTeamChange('A',this.value)"></select>
+          <span>VS</span>
+          <select id="teamBSel" onchange="onTeamChange('B',this.value)"></select>
+          <select id="fmtSel" onchange="setFormat(this.value)">
+            <option value="T20">T20 (4 ov)</option><option value="ODI">ODI (10 ov)</option><option value="TEST">TEST</option>
+          </select>
+        </div>
+        <div class="grp">
+          <input id="apiInput" placeholder="Auto JSON Link (URL)" style="width:170px;" />
+          <button class="gold" onclick="connectAPI()">Auto Connect</button>
+          <button onclick="stopAPI()">Stop Auto</button>
+        </div>
+      </div>
+
+      <div class="edit-grid">
+        <label>Striker Name <input id="edStriker" onchange="state.striker.name=this.value;pushHist();render();" /></label>
+        <label>Non-Striker <input id="edNonStriker" onchange="state.nonStriker.name=this.value;pushHist();render();" /></label>
+        <label>Bowler Name <input id="edBowler" onchange="state.bowler=this.value;pushHist();render();" /></label>
+        <label>Keeper / Side Name <input id="edKeeper" onchange="state.keeper=this.value;pushHist();render();" /></label>
+        <label>Striker Real Photo URL <input id="edStrikerImg" placeholder="https://..." onchange="state.striker.photo=this.value;pushHist();render();" /></label>
+        <label>Bowler Real Photo URL <input id="edBowlerImg" placeholder="https://..." onchange="state.bowlerPhoto=this.value;pushHist();render();" /></label>
+        <label>Team A Flag URL <input id="edFlagA" placeholder="https://..." onchange="state.flags[state.teamA]=this.value;pushHist();render();" /></label>
+        <label>Team B Flag URL <input id="edFlagB" placeholder="https://..." onchange="state.flags[state.teamB]=this.value;pushHist();render();" /></label>
+      </div>
+
+      <div style="margin-top:8px;">
+        <label style="font-size:10px;color:var(--muted);font-weight:700;display:block;margin-bottom:3px;">
+          Squad JSON (15-16 players: [{"name":"...","photo":"https://..."}])
+        </label>
+        <div class="grp" style="align-items:flex-start;">
+          <textarea id="squadJsonBox" rows="2" style="flex:1;min-width:240px;"></textarea>
+          <button onclick="applySquadJSON()">Load Squad JSON</button>
+          <button onclick="exportSquadJSON()">Export JSON</button>
+        </div>
+      </div>
+      <div id="squadInfo" style="margin-top:6px;font-size:11px;color:var(--muted);"></div>
+    </div>
+
+    <div class="panel">
+      <div class="grp" style="justify-content:space-between;">
+        <strong>MANUAL HAND CONTROLS (FLIP PLATE + IN-BOX EVENTS)</strong>
+        <div class="grp">
+          <button onclick="stepHist(-1)">Undo</button>
+          <button onclick="stepHist(1)">Redo</button>
+          <button onclick="triggerLagCard()">Timeout / Lag</button>
+          <button class="danger" onclick="endMatch()">End Match</button>
+        </div>
+      </div>
+      <div id="lockNote" style="display:none;margin-top:7px;padding:6px;background:#3a2800;color:var(--gold);border-radius:5px;font-size:12px;font-weight:800;">
+        OVER COMPLETE — Reorder bowler below & tap Start Next Over.
+      </div>
+      <div class="pad">
+        <button onclick="addBall(0,false)">0</button>
+        <button onclick="addBall(1,false)">1</button>
+        <button onclick="addBall(2,false)">2</button>
+        <button onclick="addBall(3,false)">3</button>
+        <button class="gold" onclick="addBall(4,false)">4</button>
+        <button class="ok" onclick="addBall(6,false)">6</button>
+        <button class="danger" onclick="addBall(0,true)">W</button>
+        <button onclick="addExtra('WD')">WD</button>
+        <button onclick="addExtra('NB')">NB</button>
+        <button onclick="addExtra('BYE SINGLE')">BYE</button>
+        <button class="gold" onclick="nextOver()">Start Next Over</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <strong>BOWLER QUEUE (QUOTA LOCK)</strong>
+      <div id="bowlerList"></div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'cricket_v16_all_leagues';
+    /* All 9 Leagues & Teams Preserved */
+    const LEAGUES = {
+      IPL: ['CSK','MI','RCB','KKR','RR','SRH','DC','PBKS','GT','LSG'],
+      WPL: ['MI-W','RCB-W','DC-W','GG-W','UPW'],
+      WOMEN_INTL: ['IND-W','AUS-W','ENG-W','SA-W','NZ-W','PAK-W','SL-W','WI-W','BAN-W','IRE-W'],
+      BBL: ['SCO','SIX','STA','STR','HUR','HEA','REN','THU'],
+      PSL: ['LHV','MUL','ISL','KAR','PES','QUE'],
+      INTL_MEN: ['IND','AUS','ENG','SA','NZ','PAK','SL','BAN','AFG','WI','IRE','ZIM','NED'],
+      RANJI: ['MUM','SAU','KAR','VID','TN','DEL','GUJ','MP'],
+      SMAT: ['MUM','BAR','KAR','PUN','RAJ','HYD'],
+      VHT: ['MUM','MAH','TN','KAR','RAJ','KER']
+    };
+    const makeSquad16 = (t) => Array.from({length:16}, (_,i) => ({ name: `${t} Player ${i+1}`, photo: '' }));
+
+    const DEF = {
+      layout: 1, mode: 'MANUAL', clean: false, season: '2026', format: 'T20',
+      league: 'INTL_MEN', teamA: 'SL', teamB: 'IND', target: 188,
+      runs: 168, wickets: 7, overs: 20, balls: 0, totalOvers: 20,
+      fours: 16, sixes: 7, lastEvent: 'BYE SINGLE', locked: false, status: 'LIVE',
+      lastBallTs: Date.now(), activeCard: null, flipTick: 0,
+      partnership: { r: 39, b: 24 }, toss: { winner: 'SL', decision: 'BAT' },
+      striker: { name: 'Tharindu Ratnayake', r: 15, b: 11, f4: 2, f6: 0, photo: '' },
+      nonStriker: { name: 'Maheesh Theekshana', r: 0, b: 1, f4: 0, f6: 0 },
+      bowler: 'Arshdeep Singh', bowlerPhoto: '', keeper: 'ISHAN KISHAN',
+      flags: {},
+      bowlers: [
+        { name: 'Arshdeep Singh', o: 4, q: 4, r: 30, w: 0 },
+        { name: 'Jasprit Bumrah', o: 4, q: 4, r: 24, w: 2 },
+        { name: 'Hardik Pandya', o: 4, q: 4, r: 36, w: 1 },
+        { name: 'Axar Patel', o: 4, q: 4, r: 28, w: 2 }
+      ],
+      recent: ['1','1','1','2','W','4'],
+      box: { x: 0, y: 0, scale: 1 }, apiUrl: '', squads: {}
+    };
+
+    const qs = new URLSearchParams(location.search);
+    let state = { ...DEF, ...(JSON.parse(localStorage.getItem(KEY) || 'null') || {}) };
+    state.box = { ...DEF.box, ...(state.box || {}) };
+    state.flags = state.flags || {};
+    state.squads = state.squads || {};
+    if (qs.get('layout')) state.layout = Math.min(4, Math.max(1, +qs.get('layout') || 1));
+    if (qs.get('mode')) state.mode = qs.get('mode') === 'LIVE_API' ? 'LIVE_API' : 'MANUAL';
+    if (qs.get('league') && LEAGUES[qs.get('league')]) state.league = qs.get('league');
+    if (qs.get('season')) state.season = qs.get('season');
+    if (qs.get('api')) state.apiUrl = qs.get('api');
+    if (qs.get('overlay') === '1') document.body.classList.add('overlay-only');
+
+    let hist = [JSON.stringify(state)], hIdx = 0, apiTimer = null;
+
+    function toast(m) {
+      const el = document.getElementById('toast');
+      el.textContent = m; el.style.display = 'block';
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 1100);
+    }
+    function saveLive() { localStorage.setItem(KEY, JSON.stringify(state)); }
+    function savePreset() { state.apiUrl = document.getElementById('apiInput').value.trim(); saveLive(); toast('SAVED'); }
+    function pushHist() { state.flipTick++; hist = hist.slice(0, hIdx + 1); hist.push(JSON.stringify(state)); hIdx = hist.length - 1; saveLive(); }
+    function stepHist(d) { const n = hIdx + d; if (n < 0 || n >= hist.length) return; hIdx = n; state = JSON.parse(hist[hIdx]); saveLive(); render(); }
+    function setLayout(l) { state.layout = l; state.flipTick++; saveLive(); render(); }
+    function cycleLayout() { setLayout((state.layout % 4) + 1); }
+    function toggleMode() { state.mode = state.mode === 'MANUAL' ? 'LIVE_API' : 'MANUAL'; if (state.mode === 'MANUAL') stopAPI(); saveLive(); render(); }
+    function toggleClean() { state.clean = !state.clean; document.body.classList.toggle('clean-mode', state.clean); saveLive(); }
+    function setFormat(f) {
+      state.format = f; state.totalOvers = f === 'ODI' ? 50 : f === 'T20' ? 20 : 90;
+      const q = f === 'ODI' ? 10 : f === 'T20' ? 4 : 99;
+      state.bowlers.forEach(b => b.q = q); pushHist(); render();
+    }
+    function onLeagueChange(lg) { state.league = lg; const t = LEAGUES[lg]; state.teamA = t[0]; state.teamB = t[1] || t[0]; pushHist(); render(); }
+    function onTeamChange(side, val) {
+      if (side === 'A') state.teamA = val; else state.teamB = val;
+      if (state.teamA === state.teamB) {
+        const alt = (LEAGUES[state.league] || []).find(x => x !== state.teamA);
+        if (alt) { if (side === 'A') state.teamB = alt; else state.teamA = alt; }
+      }
+      pushHist(); render();
+    }
+    function getSquad(team) {
+      const k = `${state.season}_${state.format}_${team}`;
+      if (!state.squads[k]) state.squads[k] = makeSquad16(team);
+      return state.squads[k];
+    }
+    function applySquadJSON() {
+      try {
+        const parsed = JSON.parse(document.getElementById('squadJsonBox').value);
+        if (!Array.isArray(parsed)) return;
+        const norm = parsed.slice(0, 16).map((item, i) => typeof item === 'string'
+          ? { name: item, photo: '' }
+          : { name: item.name || `${state.teamA} Player ${i+1}`, photo: item.photo || '' });
+        while (norm.length < 15) norm.push({ name: `${state.teamA} Player ${norm.length + 1}`, photo: '' });
+        state.squads[`${state.season}_${state.format}_${state.teamA}`] = norm;
+        pushHist(); render(); toast('SQUAD JSON LOADED');
+      } catch { toast('INVALID JSON'); }
+    }
+    function exportSquadJSON() {
+      const blob = new Blob([JSON.stringify(getSquad(state.teamA), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `${state.teamA}_${state.season}_squad.json`; a.click();
+    }
+    function isMidOver() { return state.balls >= 1 && state.balls <= 5 && state.status === 'LIVE'; }
+
+    function addBall(r, w) {
+      if (state.locked || state.status === 'COMPLETED' || state.wickets >= 10) return;
+      state.lastBallTs = Date.now();
+      state.runs += r; state.partnership.r += r; state.partnership.b += 1;
+      state.striker.r += r; state.striker.b += 1; state.balls += 1;
+      if (r === 4) { state.striker.f4 += 1; state.fours += 1; state.lastEvent = 'FOUR (4)'; state.recent.push('4'); }
+      else if (r === 6) { state.striker.f6 += 1; state.sixes += 1; state.lastEvent = 'SIX (6)'; state.recent.push('6'); }
+      else if (w) { state.wickets = Math.min(10, state.wickets + 1); state.recent.push('W'); state.lastEvent = 'WICKET'; }
+      else { state.recent.push(String(r)); state.lastEvent = `${r} RUN${r === 1 ? '' : 'S'}`; }
+      if (state.recent.length > 6) state.recent.splice(0, state.recent.length - 6);
+      if (r % 2 === 1) [state.striker, state.nonStriker] = [state.nonStriker, state.striker];
+      if (state.balls >= 6) {
+        state.overs += 1; state.balls = 0; state.locked = true;
+        const b = state.bowlers.find(x => x.name === state.bowler);
+        if (b) b.o = Math.min(b.q, b.o + 1);
+        state.lastEvent = 'OVER DONE';
+      }
+      pushHist(); render();
+    }
+    function addExtra(t) {
+      if (state.locked || state.status === 'COMPLETED') return;
+      state.lastBallTs = Date.now(); state.runs += 1;
+      state.recent.push(t === 'WD' ? 'WD' : t === 'NB' ? 'NB' : 'B');
+      if (state.recent.length > 6) state.recent.shift();
+      state.lastEvent = t; pushHist(); render();
+    }
+    function nextOver() {
+      state.locked = false; state.bowler = state.bowlers[0].name;
+      state.status = 'LIVE'; state.lastBallTs = Date.now(); state.activeCard = null;
+      pushHist(); render();
+    }
+    function moveBowler(i, d) {
+      const t = i + d; if (t < 0 || t >= state.bowlers.length) return;
+      [state.bowlers[i], state.bowlers[t]] = [state.bowlers[t], state.bowlers[i]]; pushHist(); render();
+    }
+    function toggleFullCard(type) { state.activeCard = state.activeCard === type ? null : type; saveLive(); render(); }
+    function closeFullCard() { state.activeCard = null; saveLive(); render(); }
+    function triggerLagCard() { if (!isMidOver()) { state.activeCard = 'TIMEOUT'; render(); } else toast('MID-OVER LOCK'); }
+    function endMatch() { state.status = 'COMPLETED'; state.locked = true; state.activeCard = 'FINALE'; pushHist(); render(); }
+
+    function stopAPI() { if (apiTimer) { clearInterval(apiTimer); apiTimer = null; } state.mode = 'MANUAL'; saveLive(); render(); }
+    function connectAPI() {
+      const u = document.getElementById('apiInput').value.trim() || state.apiUrl;
+      if (!u) return;
+      state.apiUrl = u; state.mode = 'LIVE_API'; saveLive(); render(); stopAPI(); state.mode = 'LIVE_API';
+      const poll = async () => {
+        try {
+          const d = await (await fetch(u, { cache: 'no-store' })).json();
+          if (typeof d.runs === 'number') { state.runs = d.runs; state.lastBallTs = Date.now(); state.flipTick++; }
+          if (typeof d.wickets === 'number') state.wickets = Math.min(10, d.wickets);
+          if (typeof d.overs === 'number') state.overs = d.overs;
+          if (typeof d.balls === 'number') state.balls = d.balls;
+          if (d.event) state.lastEvent = String(d.event);
+          if (d.striker) state.striker.name = String(d.striker);
+          if (d.strikerPhoto) state.striker.photo = String(d.strikerPhoto);
+          if (d.bowler) state.bowler = String(d.bowler);
+          if (d.bowlerPhoto) state.bowlerPhoto = String(d.bowlerPhoto);
+          if (d.keeper) state.keeper = String(d.keeper);
+          if (d.flags && typeof d.flags === 'object') state.flags = { ...state.flags, ...d.flags };
+          if (Array.isArray(d.squad)) {
+            state.squads[`${state.season}_${state.format}_${state.teamA}`] = d.squad.slice(0, 16);
+          }
+          if (Array.isArray(d.recent)) state.recent = d.recent.slice(-6);
+          if (d.status === 'timeout' && !isMidOver()) state.activeCard = 'TIMEOUT';
+          if (d.status === 'completed') endMatch();
+          saveLive(); render();
+        } catch {}
+      };
+      poll(); apiTimer = setInterval(poll, 8000);
+      toast('AUTO API CONNECTED');
+    }
+
+    setInterval(() => {
+      if (state.status === 'LIVE' && !isMidOver() && !state.activeCard && (Date.now() - state.lastBallTs) > 120000) {
+        state.activeCard = 'TIMEOUT'; render();
+      }
+    }, 15000);
+
+    function applyBox() { document.getElementById('box').style.transform = `translate(${state.box.x}px, ${state.box.y}px) scale(${state.box.scale})`; }
+    function zoomBox(d) { state.box.scale = Math.min(1.2, Math.max(0.65, +(state.box.scale + d).toFixed(2))); applyBox(); saveLive(); }
+    function resetBox() { state.box = { x: 0, y: 0, scale: 1 }; applyBox(); saveLive(); }
+    (function initDrag() {
+      const tag = document.getElementById('dragTag'); let on = false, sx = 0, sy = 0;
+      tag.addEventListener('pointerdown', (e) => { on = true; sx = e.clientX - state.box.x; sy = e.clientY - state.box.y; tag.setPointerCapture(e.pointerId); });
+      tag.addEventListener('pointermove', (e) => { if (!on) return; state.box.x = Math.round(e.clientX - sx); state.box.y = Math.round(e.clientY - sy); applyBox(); });
+      tag.addEventListener('pointerup', () => { on = false; saveLive(); });
+    })();
+
+    function copyOverlayURL() {
+      const base = location.href.split('?')[0];
+      const u = `${base}?overlay=1&layout=${state.layout}&mode=${state.mode}&league=${state.league}&season=${state.season}${state.apiUrl ? `&api=${encodeURIComponent(state.apiUrl)}` : ''}`;
+      navigator.clipboard?.writeText(u).catch(() => {});
+      toast('OVERLAY URL COPIED');
+    }
+
+    const faceHTML = (url, label, cls='real-face') => url
+      ? `<img class="${cls}" src="${url}" alt="${label}" onerror="this.style.display='none'" />`
+      : `<div class="face-fallback">${label.slice(0,2).toUpperCase()}</div>`;
+
+    const flagHTML = (team) => {
+      const url = state.flags[team] || '';
+      return `<div class="flag-orbit"><div class="flag-disc">${url ? `<img src="${url}" alt="${team}" />` : team}</div></div>`;
+    };
+
+    function renderFullCard() {
+      const el = document.getElementById('fullCard'); const t = state.activeCard;
+      if (!t) { el.classList.remove('show'); el.innerHTML = ''; return; }
+      const sq = getSquad(state.teamA);
+      let title = t, body = '';
+      if (t === 'XI') {
+        title = `${state.teamA} SQUAD (${sq.length} PLAYERS • ${state.league})`;
+        body = `<div class="xi-full-grid">${sq.slice(0,16).map((p,i)=>`<div class="xi-full-item">${p.photo ? `<img src="${p.photo}" alt="" />` : `<span>${i+1}.</span>`}<span>${p.name}</span></div>`).join('')}</div>`;
+      } else if (t === 'TOSS') { title = 'TOSS TIME'; body = `<div class="center-hero">${state.toss.winner} WON TOSS<div class="center-sub">ELECTED TO ${state.toss.decision}</div></div>`; }
+      else if (t === 'H2H') { title = `H2H • ${state.teamA} VS ${state.teamB}`; body = `<div class="center-hero">${state.teamA} 24 — 9 ${state.teamB}<div class="center-sub">MATCHES: 34 | NR: 1</div></div>`; }
+      else if (t === 'PARTNERSHIP') { title = 'PARTNERSHIP'; body = `<div class="center-hero">${state.partnership.r} RUNS<div class="center-sub">${state.partnership.b} BALLS</div></div>`; }
+      else if (t === 'TIMEOUT') { title = 'TIMEOUT / BREAK'; body = `<div class="center-hero">${state.teamA} ${state.runs}/${state.wickets} (${state.overs}.${state.balls})<div class="center-sub">MATCH PAUSED</div></div>`; }
+      else { title = `FINALE • ${state.teamA} VS ${state.teamB}`; body = `<div class="center-hero">${state.runs}/${state.wickets} (${state.overs}.${state.balls})<div class="center-sub">TARGET ${state.target}</div></div>`; }
+      el.innerHTML = `<div class="fullbox-hdr"><span>${title}</span><button class="danger" onclick="closeFullCard()">Back</button></div>${body}`;
+      el.classList.add('show');
+    }
+
+    function render() {
+      document.body.classList.toggle('clean-mode', !!state.clean);
+      applyBox();
+      document.querySelectorAll('.sb-btn').forEach(b => b.classList.toggle('active', +b.dataset.l === state.layout));
+      document.getElementById('modeBtn').textContent = `Mode: ${state.mode === 'LIVE_API' ? 'AUTO API' : 'MANUAL'}`;
+      document.getElementById('lockNote').style.display = state.locked ? 'block' : 'none';
+
+      const sq = getSquad(state.teamA);
+      const syncVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v || ''; };
+      syncVal('apiInput', state.apiUrl); syncVal('edStriker', state.striker.name); syncVal('edNonStriker', state.nonStriker.name);
+      syncVal('edBowler', state.bowler); syncVal('edKeeper', state.keeper);
+      syncVal('edStrikerImg', state.striker.photo); syncVal('edBowlerImg', state.bowlerPhoto);
+      syncVal('edFlagA', state.flags[state.teamA] || ''); syncVal('edFlagB', state.flags[state.teamB] || '');
+      syncVal('squadJsonBox', JSON.stringify(sq));
+
+      const ls = document.getElementById('leagueSel');
+      if (!ls.options.length) ls.innerHTML = Object.keys(LEAGUES).map(k => `<option ${k===state.league?'selected':''}>${k}</option>`).join('');
+      const teams = LEAGUES[state.league] || LEAGUES.INTL_MEN;
+      ['teamASel','teamBSel'].forEach((id,i) => {
+        const s = document.getElementById(id); const cur = i ? state.teamB : state.teamA;
+        s.innerHTML = teams.map(x => `<option ${x===cur?'selected':''}>${x}</option>`).join('');
+      });
+
+      document.getElementById('squadInfo').textContent = `${state.teamA} Squad (${state.league} • ${state.season} ${state.format}): ${sq.length} slots • 4s: ${state.fours} | 6s: ${state.sixes}`;
+
+      const ovF = state.overs + (state.balls / 6);
+      const crr = ovF > 0 ? (state.runs / ovF).toFixed(2) : '0.00';
+      const sr = state.striker.b > 0 ? ((state.striker.r / state.striker.b) * 100).toFixed(2) : '0.00';
+      const dots = state.recent.map(x => `<span class="b-dot ${x==='4'?'f4':x==='6'?'f6':x==='W'?'fw':''}">${x}</span>`).join('');
+      const activeBowler = state.bowlers.find(b => b.name === state.bowler) || state.bowlers[0];
+      const eco = activeBowler && activeBowler.o > 0 ? (activeBowler.r / activeBowler.o).toFixed(2) : '7.50';
+      const isBnd = state.lastEvent.includes('4') || state.lastEvent.includes('6');
+      const flipCls = `flip-plate-${state.flipTick % 2}`;
+
+      const view = document.getElementById('sb-view');
+      if (state.layout === 1) {
+        view.innerHTML = `
+          <div class="l1">
+            <div class="l1-top">
+              <div class="team-side">${flagHTML(state.teamA)}<span>${state.teamA}</span><span class="score-num flip-plate">${state.runs}/${state.wickets}</span><span style="font-size:11px;color:var(--gold);">${state.overs}.${state.balls}</span></div>
+              <div class="ev-center flip-plate">${state.lastEvent}</div>
+              <div class="team-side" style="justify-content:flex-end;"><span>BOWLING</span><span style="color:var(--gold);">${state.teamB}</span>${flagHTML(state.teamB)}</div>
+            </div>
+            <div class="l1-hdr"><span>BATSMAN  R  B  4S  6S  S.R</span><span>CRR: ${crr}</span></div>
+            <div class="l1-mid">
+              <div class="l1-left">
+                <div class="bat-row">
+                  ${faceHTML(state.striker.photo, state.striker.name)}
+                  <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${state.striker.name}</div>
+                  <div>${state.striker.r} (${state.striker.b}) ${state.striker.f4} ${state.striker.f6} ${sr}</div>
+                </div>
+                <div class="strike-bar">
+                  <span>STRIKE</span>
+                  <span style="font-size:clamp(9px,1.2vw,13px);background:#061426;padding:1px 7px;border-radius:4px;border:1px solid var(--gold);color:var(--gold);">${state.lastEvent}</span>
+                </div>
+                <div class="proj-bar">
+                  <span>PROJECTED: ${state.runs} (CRR) | TGT ${state.target}</span>
+                  <span>${state.nonStriker.name.split(' ').pop()}: ${state.nonStriker.r}*(${state.nonStriker.b})</span>
+                </div>
+              </div>
+              <div class="l1-ww">
+                <div class="ww-top">
+                  <div class="keeper-chip"><span>${state.keeper}</span></div>
+                  <span style="color:var(--gold);">${state.format}</span>
+                </div>
+                <div class="field-ring">
+                  <div class="pitch-strip"></div>
+                  ${isBnd ? `<div class="bnd-dot">${state.lastEvent.includes('6')?'6':'4'}</div>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="l1-bowl">
+              ${faceHTML(state.bowlerPhoto, activeBowler.name)}
+              <div>BOWLER ${activeBowler.name} • ${activeBowler.o}.0  ${activeBowler.r}  ${activeBowler.w}  ECO ${eco}</div>
+              <div style="text-align:right;color:var(--gold);">4s: ${state.fours} | 6s: ${state.sixes} | ${state.teamB} VS ${state.teamA} ${state.season}</div>
+            </div>
+            <div class="l1-ticker">
+              <span style="background:#0099ff;padding:1px 6px;border-radius:3px;">LIVE</span>
+              <div class="reel">OV ${dots}</div>
+              <span style="color:var(--gold);">${state.league}</span>
+            </div>
+          </div>`;
+      } else if (state.layout === 2) {
+        view.innerHTML = `<div class="l2"><div style="display:flex;align-items:center;gap:10px;font-size:24px;font-weight:900;">${flagHTML(state.teamA)}<span>${state.teamA} ${state.runs}/${state.wickets} (${state.overs}.${state.balls}) VS ${state.teamB}</span>${flagHTML(state.teamB)}</div><div class="reel">${dots}</div></div>`;
+      } else if (state.layout === 3) {
+        view.innerHTML = `<div class="l3"><div style="font-size:20px;font-weight:900;color:var(--gold);">PARTNERSHIP: ${state.partnership.r} (${state.partnership.b})</div><div style="font-size:16px;">CRR ${crr} • 4s:${state.fours} 6s:${state.sixes}</div></div>`;
+      } else {
+        view.innerHTML = `<div class="l4"><div style="font-size:13px;color:var(--gold);font-weight:800;">${state.league} • ${state.season} • ${state.format}</div><div style="font-size:30px;font-weight:900;">${state.teamA} ${state.runs}/${state.wickets} (${state.overs}.${state.balls})</div><div class="reel">${dots}</div></div>`;
+      }
+
+      renderFullCard();
+      document.getElementById('bowlerList').innerHTML = state.bowlers.map((b,i) => `<div class="row"><span><strong>${i+1}. ${b.name}</strong> (${b.o}/${b.q} ov)</span><div class="grp"><button onclick="moveBowler(${i},-1)">Up</button><button onclick="moveBowler(${i},1)">Down</button></div></div>`).join('');
+    }
+    render();
+    if (state.mode === 'LIVE_API' && state.apiUrl) connectAPI();
+  </script>
+</body>
+</html>
