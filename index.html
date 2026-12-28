@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cricket Broadcast Studio V4.1 Shiny • Exact 16:9 TV Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --t1-c: #9e7a18;
+      --t1-d: #5f4709;
+      --t2-c: #0b52c9;
+      --t2-d: #052c7a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100vh;
+      background: #020617;
+      color: #f8fafc;
+      font-family: 'Barlow Condensed', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .font-ui { font-family: 'Inter', system-ui, sans-serif; }
+    .tabnum { font-variant-numeric: tabular-nums; }
+
+    /* ================= CONTAINER-QUERY SCALING (LOOKS 100% IDENTICAL EVERYWHERE!) ================= */
+    .shell {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 8px;
+    }
+    .stage-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .broadcast-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      container-type: inline-size;
+      container-name: tv;
+      background: linear-gradient(135deg, #06215c 0%, #0b3d9c 50%, #031538 100%);
+      border: 2px solid rgba(255,255,255,0.32);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.85);
+      user-select: none;
+    }
+
+    /* TRUE FULL-SCREEN HORIZONTAL (आड़ा) ROTATE */
+    .stage-wrap.landscape-lock {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      background: #000 !important;
+      z-index: 999 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .stage-wrap.landscape-lock .broadcast-frame {
+      border: none !important;
+      border-radius: 0 !important;
+      width: min(100vw, calc(100dvh * 16 / 9)) !important;
+      height: min(100dvh, calc(100vw * 9 / 16)) !important;
+    }
+    @media (orientation: portrait) {
+      .stage-wrap.landscape-lock.force-rotate .broadcast-frame {
+        width: min(100dvh, calc(100vw * 16 / 9)) !important;
+        height: min(100vw, calc(100dvh * 9 / 16)) !important;
+        transform: rotate(90deg);
+        transform-origin: center center;
+        flex-shrink: 0;
+      }
+    }
+
+    body.prism-clean .hide-in-prism { display: none !important; }
+    body.prism-clean .shell { max-width: none !important; padding: 0 !important; }
+    body.prism-clean { overflow: hidden !important; background: #000 !important; }
+    .exit-btn {
+      display: none;
+      position: fixed;
+      right: 10px;
+      bottom: 10px;
+      z-index: 1005;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.45);
+      background: rgba(225,29,72,0.92);
+      color: #fff;
+      font: 800 11px/1 'Inter', sans-serif;
+      cursor: pointer;
+    }
+    .stage-wrap.landscape-lock ~ .exit-btn,
+    body.prism-clean .exit-btn { display: block; }
+    body.prism-clean .exit-btn { opacity: 0.14; transition: opacity 0.2s; }
+    body.prism-clean .exit-btn:hover, body.prism-clean .exit-btn:active { opacity: 1; }
+
+    /* ================= EXACT TV BROADCAST LAYOUT (ZERO OVERFLOW, EXACT % ROWS) ================= */
+    .tv-root {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-rows: 19% 81%;
+    }
+
+    /* TOP HEADER: EXACTLY LIKE PHOTO #2 */
+    .hdr {
+      position: relative;
+      display: grid;
+      grid-template-columns: 31% 38% 31%;
+      align-items: stretch;
+      background: linear-gradient(90deg, var(--t1-c) 0%, #071b4a 36%, #071b4a 64%, var(--t2-c) 100%);
+      border-bottom: 0.35cqw solid #e2e8f0;
+      overflow: hidden;
+    }
+    .hdr-left {
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 0 3.5cqw 0 0.8cqw;
+      background: linear-gradient(118deg, var(--t1-c) 0%, var(--t1-c) 46%, #e2e8f0 96%);
+      clip-path: polygon(0 0, 100% 0, 91% 100%, 0 100%);
+      cursor: pointer;
+    }
+    .score-v {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 1.5cqw;
+      font-weight: 800;
+      line-height: 1;
+      color: #fff;
+      background: linear-gradient(180deg, #f97316, #b45309);
+      padding: 0.45cqw 0.28cqw;
+      border-radius: 0.25cqw;
+      margin-right: 0.6cqw;
+      letter-spacing: 0.08em;
+    }
+    .ribbon-l {
+      position: absolute;
+      top: 0; left: 2.2cqw;
+      background: linear-gradient(90deg, #d97706, #f59e0b);
+      color: #fff;
+      font-size: 1.75cqw;
+      font-weight: 800;
+      line-height: 1;
+      padding: 0.3cqw 1.8cqw 0.35cqw 0.9cqw;
+      clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%);
+      text-transform: uppercase;
+      text-shadow: 0 0.15cqw 0.2cqw rgba(0,0,0,0.65);
+      max-width: 72%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .big-score {
+      margin-top: 1.6cqw;
+      font-size: 6.4cqw;
+      font-weight: 800;
+      font-style: italic;
+      line-height: 0.85;
+      color: #fff;
+      text-shadow: 0 0.3cqw 0 rgba(0,0,0,0.65), 0 0 1cqw rgba(255,255,255,0.25);
+    }
+    .big-ov {
+      margin-top: 3.1cqw;
+      margin-left: 0.6cqw;
+      font-size: 2.9cqw;
+      font-weight: 800;
+      font-style: italic;
+      line-height: 0.85;
+      color: #fde047;
+      text-shadow: 0 0.22cqw 0 rgba(0,0,0,0.8);
+    }
+
+    /* Center rotating flags + event blast ONLY inside top-center */
+    .hdr-center {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.4cqw;
+      overflow: hidden;
+    }
+    .flag-orbit {
+      position: relative;
+      width: 8.8cqw;
+      height: 8.8cqw;
+      border-radius: 50%;
+      padding: 0.45cqw;
+      background: #020617;
+      border: none;
+      cursor: pointer;
+      flex-shrink: 0;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .flag-orbit::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #facc15, #f97316, #fff, #ef4444, #38bdf8, #facc15);
+      animation: orbitSpin 3.5s linear infinite;
+    }
+    .flag-orbit.rev::before {
+      background: conic-gradient(from 180deg, #22c55e, #fff, #f97316, #38bdf8, #facc15, #22c55e);
+      animation-direction: reverse;
+    }
+    .flag-svg-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: inset 0 0 0.6cqw rgba(0,0,0,0.45);
+      z-index: 2;
+      animation: badgePulse 4s ease-in-out infinite;
+    }
+    .flag-svg-wrap svg { width: 100%; height: 100%; display: block; }
+    @keyframes orbitSpin { to { transform: rotate(360deg); } }
+    @keyframes badgePulse {
+      0%, 100% { transform: scale(1) rotate(-3deg); }
+      50% { transform: scale(1.04) rotate(3deg); }
+    }
+
+    .hdr-mid-txt {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      text-align: center;
+      padding: 0 0.3cqw;
+    }
+    .mid-l1 {
+      font-size: 2.85cqw;
+      font-weight: 800;
+      line-height: 0.95;
+      color: #fff;
+      text-shadow: 0 0.2cqw 0.4cqw rgba(0,0,0,0.9);
+      white-space: nowrap;
+    }
+    .mid-l2 {
+      font-size: 2.35cqw;
+      font-weight: 800;
+      line-height: 1;
+      color: #fde047;
+      text-shadow: 0 0.2cqw 0.4cqw rgba(0,0,0,0.9);
+      white-space: nowrap;
+    }
+
+    /* TOP-CENTER EVENT BLAST */
+    .hdr-blast {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .hdr-blast.blast-six {
+      animation: sixBlast 1.9s ease-out forwards;
+      background: radial-gradient(circle, rgba(254,240,138,0.98) 0%, rgba(249,115,22,0.9) 40%, rgba(185,28,28,0.6) 68%, transparent 86%);
+    }
+    .hdr-blast.blast-four {
+      animation: fourBurst 1.5s ease-out forwards;
+      background: radial-gradient(circle, rgba(224,242,254,0.98) 0%, rgba(14,165,233,0.88) 42%, rgba(29,78,216,0.4) 72%, transparent 86%);
+    }
+    .hdr-blast.blast-wkt {
+      animation: wktFlash 1.6s ease-out forwards;
+      background: radial-gradient(circle, rgba(254,202,202,0.98) 0%, rgba(220,38,38,0.9) 48%, transparent 84%);
+    }
+    @keyframes sixBlast {
+      0% { opacity: 0; transform: scale(0.35); }
+      18% { opacity: 1; transform: scale(1.18); }
+      70% { opacity: 0.9; transform: scale(1.02); }
+      100% { opacity: 0; transform: scale(1.3); }
+    }
+    @keyframes fourBurst {
+      0% { opacity: 0; transform: scale(0.45); }
+      28% { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 0; transform: scale(1.28); }
+    }
+    @keyframes wktFlash {
+      0%, 40% { opacity: 1; transform: scale(1.05); }
+      20% { opacity: 0.5; }
+      100% { opacity: 0; transform: scale(1.25); }
+    }
+    .blast-txt {
+      font-size: 4.8cqw;
+      font-weight: 800;
+      font-style: italic;
+      color: #fff;
+      text-shadow: 0 0.35cqw 0 #000, 0 0 1.4cqw #facc15;
+      letter-spacing: 0.05em;
+    }
+
+    .hdr-right {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(125deg, #d1d5db 0%, var(--t2-c) 34%, var(--t2-d) 100%);
+      clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%);
+      cursor: pointer;
+    }
+    .ribbon-r {
+      position: absolute;
+      top: 0; right: 0;
+      background: linear-gradient(90deg, #c2410c, #ea580c);
+      color: #fff;
+      font-size: 1.75cqw;
+      font-weight: 800;
+      line-height: 1;
+      padding: 0.3cqw 1cqw 0.35cqw 1.8cqw;
+      clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%);
+      text-transform: uppercase;
+      max-width: 72%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bowl-big {
+      margin-top: 1.6cqw;
+      display: flex;
+      align-items: center;
+      gap: 0.7cqw;
+      font-size: 4.1cqw;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 0.3cqw 0.4cqw rgba(0,0,0,0.75);
+      letter-spacing: 0.03em;
+    }
+
+    /* ================= LIVE BODY (EXACT % HEIGHTS — ZERO CLIPPING!) ================= */
+    .live-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-rows: 85% 15%;
+    }
+    .live-top {
+      display: grid;
+      grid-template-columns: 64.5% 35.5%;
+      height: 100%;
+    }
+    .live-left {
+      display: grid;
+      grid-template-rows: 9% 21% 21% 11% 9% 13% 8% 8%;
+      height: 100%;
+    }
+    .orange-bar {
+      background: linear-gradient(180deg, #f97316 0%, #c2410c 100%);
+      color: #fff;
+      font-weight: 800;
+      border-top: 0.14cqw solid #fdba74;
+      border-bottom: 0.14cqw solid #7c2d12;
+      text-shadow: 0 0.15cqw 0.2cqw rgba(0,0,0,0.65);
+    }
+    .blue-r1 {
+      background: linear-gradient(180deg, #0b56d3 0%, #073896 100%);
+      border-bottom: 0.15cqw solid #38bdf8;
+    }
+    .blue-r2 {
+      background: linear-gradient(180deg, #0a4ec2 0%, #062f7f 100%);
+      border-bottom: 0.15cqw solid #0284c7;
+    }
+    .striker-mark { border-left: 0.9cqw solid #22c55e; }
+    .maroon-bar {
+      background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #7f1d1d 100%);
+      border-top: 0.12cqw solid #f87171;
+      border-bottom: 0.12cqw solid #450a0a;
+      color: #fff;
+      font-weight: 800;
+      font-style: italic;
+      display: flex;
+      align-items: center;
+      padding: 0 1cqw;
+      font-size: 2.3cqw;
+      text-shadow: 0 0.15cqw 0.2cqw rgba(0,0,0,0.8);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ticker-bar {
+      background: #020b24;
+      border-top: 0.12cqw solid #38bdf8;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 1.75cqw;
+      font-weight: 700;
+    }
+    .ticker-track { display: inline-flex; animation: tmove 20s linear infinite; }
+    @keyframes tmove { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+    .info-bar {
+      background: linear-gradient(90deg, #042466, #073994);
+      display: flex;
+      align-items: center;
+      padding: 0 1cqw;
+      font-size: 1.85cqw;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .live-right {
+      background: linear-gradient(180deg, #093ea8 0%, #041d58 100%);
+      border-left: 0.28cqw solid #e2e8f0;
+      display: grid;
+      grid-template-rows: 13% 87%;
+      height: 100%;
+    }
+    .crr-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(90deg, #0b56d3, #041d4f);
+      border-bottom: 0.22cqw solid #e2e8f0;
+      font-size: 3.3cqw;
+      font-weight: 800;
+      text-shadow: 0 0.2cqw 0.3cqw rgba(0,0,0,0.8);
+    }
+    .ground-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.4cqw;
+    }
+    .hand-badge {
+      position: absolute;
+      top: 0.8cqw; left: 0.7cqw;
+      background: #020617;
+      border: 0.16cqw solid #fff;
+      color: #fff;
+      font-size: 1.45cqw;
+      font-weight: 800;
+      line-height: 1.0;
+      padding: 0.35cqw 0.55cqw;
+      text-align: center;
+    }
+
+    /* Recent Balls Bottom Strip */
+    .balls-strip {
+      background: linear-gradient(90deg, #0284c7 0%, #062b73 16%, #020c26 100%);
+      border-top: 0.28cqw solid #fff;
+      display: flex;
+      align-items: center;
+      gap: 0.8cqw;
+      padding: 0 1cqw;
+      overflow: hidden;
+    }
+    .bchip {
+      width: 4.1cqw;
+      height: 4.1cqw;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 2.35cqw;
+      border: 0.22cqw solid rgba(0,0,0,0.65);
+      flex-shrink: 0;
+      box-shadow: 0 0.2cqw 0.3cqw rgba(0,0,0,0.55);
+    }
+    .bchip.latest { transform: scale(1.18); box-shadow: 0 0 0.9cqw #fde047; animation: popB 0.4s ease-out; }
+    @keyframes popB { 0% { transform: scale(0.5); } 65% { transform: scale(1.32); } 100% { transform: scale(1.18); } }
+    .c-0, .c-1, .c-2, .c-3 { background: #f8fafc; color: #0f172a; }
+    .c-4 { background: linear-gradient(180deg, #38bdf8, #1d4ed8); color: #fff; }
+    .c-6 { background: linear-gradient(180deg, #fde047, #f59e0b); color: #b91c1c; border-color: #b91c1c; }
+    .c-W { background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff; }
+    .c-ext { background: #67e8f9; color: #083344; font-size: 1.65cqw; }
+    .c-ov { background: transparent; border: none; color: #fde047; box-shadow: none; width: auto; padding: 0 0.4cqw; font-size: 2.2cqw; }
+
+    /* One-time new batter / bowler banner inside frame */
+    .intro-toast {
+      position: absolute;
+      left: 50%;
+      bottom: 16%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: linear-gradient(90deg, #0b52c9, #041d4f, #ea580c);
+      border: 0.25cqw solid #fde047;
+      border-radius: 0.8cqw;
+      padding: 0.7cqw 2cqw;
+      text-align: center;
+      box-shadow: 0 0.8cqw 2cqw rgba(0,0,0,0.85);
+      animation: fadeSlide 4.5s ease forwards;
+    }
+    @keyframes fadeSlide {
+      0% { opacity: 0; transform: translate(-50%, 2cqw); }
+      10%, 82% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -1cqw); }
+    }
+
+    /* Controls outside frame */
+    .topbar-ui { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .ui-btn {
+      padding: 6px 10px; border-radius: 7px; border: 1px solid #334155;
+      background: #1e293b; color: #f8fafc; font: 700 11px/1.2 'Inter', sans-serif; cursor: pointer;
+    }
+    .ui-btn.green { background: #22c55e; border-color: #4ade80; color: #052e16; font-weight: 800; }
+    .ui-btn.red { background: #e11d48; border-color: #fb7185; color: #fff; font-weight: 800; }
+    .ui-btn.purple { background: #7c3aed; border-color: #a78bfa; color: #fff; font-weight: 800; }
+    .ui-btn.amber { background: #facc15; border-color: #fde047; color: #0f172a; font-weight: 800; }
+    .ui-btn.active { background: #f97316; border-color: #fdba74; color: #fff; font-weight: 800; }
+    .ui-sel {
+      padding: 5px 8px; border-radius: 7px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font: 700 11px/1.2 'Inter', sans-serif;
+    }
+    .scroll-row { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .scroll-row::-webkit-scrollbar { display: none; }
+    .ctrl-panel { margin-top: 8px; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; font-family: 'Inter', sans-serif; }
+    .ball-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; margin-top: 8px; }
+    @media (max-width: 560px) { .ball-grid { grid-template-columns: repeat(5, 1fr); } }
+    .b-btn { padding: 9px 4px; border-radius: 7px; border: none; font: 900 13px 'Inter', sans-serif; cursor: pointer; color: #fff; background: #334155; }
+    .b-btn.b4 { background: #2563eb; } .b-btn.b6 { background: #facc15; color: #0f172a; } .b-btn.bw { background: #e11d48; } .b-btn.be { background: #0891b2; }
+
+    .modal-bg { position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,0.84); display: flex; align-items: center; justify-content: center; padding: 12px; font-family: 'Inter', sans-serif; }
+    .hidden { display: none !important; }
+    .modal-card { width: 100%; max-width: 560px; max-height: 90vh; display: flex; flex-direction: column; background: #0f172a; border: 1px solid #475569; border-radius: 14px; overflow: hidden; }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 1300; background: #0f172a; border: 1px solid #facc15; color: #fff; padding: 8px 16px; border-radius: 9px; font: 700 12px 'Inter', sans-serif; }
+  
+    /* === V4.1 SHINY / GLOSSY TOP, FRAME & BOTTOM GLOW === */
+    @keyframes shinySweep {
+      0% { transform: translateX(-140%) skewX(-22deg); }
+      55%, 100% { transform: translateX(260%) skewX(-22deg); }
+    }
+    @keyframes shinyBorderPulse {
+      0%, 100% { box-shadow: 0 0 18px rgba(56,189,248,0.55), 0 0 38px rgba(250,204,21,0.28), 0 18px 50px rgba(0,0,0,0.85); }
+      50% { box-shadow: 0 0 28px rgba(250,204,21,0.75), 0 0 54px rgba(56,189,248,0.45), 0 18px 50px rgba(0,0,0,0.85); }
+    }
+    @keyframes neonStripMove {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+    .broadcast-frame {
+      border: 2.5px solid #fde047 !important;
+      animation: shinyBorderPulse 3.6s ease-in-out infinite;
+    }
+    .broadcast-frame::before,
+    .broadcast-frame::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      z-index: 25;
+      pointer-events: none;
+      background: linear-gradient(90deg, #38bdf8, #facc15, #ffffff, #f97316, #38bdf8);
+      background-size: 200% 100%;
+      animation: neonStripMove 3.2s linear infinite;
+      box-shadow: 0 0 10px rgba(250,204,21,0.85);
+    }
+    .broadcast-frame::before { top: 0; }
+    .broadcast-frame::after { bottom: 0; }
+
+    .hdr {
+      position: relative;
+      overflow: hidden !important;
+      border-bottom: 0.42cqw solid #fde047 !important;
+      box-shadow:
+        inset 0 0.25cqw 0.5cqw rgba(255,255,255,0.45),
+        0 0.45cqw 1.6cqw rgba(250,204,21,0.5),
+        0 0.6cqw 2.4cqw rgba(56,189,248,0.45);
+    }
+    .hdr::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 34%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.36), rgba(254,240,138,0.22), transparent);
+      animation: shinySweep 4.2s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .hdr-left, .hdr-right {
+      position: relative;
+      box-shadow: inset 0 0.28cqw 0.6cqw rgba(255,255,255,0.42);
+    }
+    .ribbon-l, .ribbon-r {
+      margin-top: 2px;
+      padding-top: 0.25cqw;
+      box-shadow: 0 0 0.9cqw rgba(255,255,255,0.5), inset 0 1px 0 rgba(255,255,255,0.65);
+      filter: brightness(1.12);
+    }
+    .big-score {
+      text-shadow: 0 0 0.7cqw rgba(255,255,255,0.75), 0 0.28cqw 0.5cqw rgba(0,0,0,0.9) !important;
+    }
+    .big-ov {
+      text-shadow: 0 0 0.6cqw rgba(254,240,138,0.9), 0 0.2cqw 0.4cqw rgba(0,0,0,0.9) !important;
+    }
+    .mid-l1, .mid-l2 {
+      text-shadow: 0 0 0.65cqw rgba(56,189,248,0.85), 0 0.16cqw 0.3cqw rgba(0,0,0,0.95) !important;
+    }
+    .flag-orbit {
+      box-shadow: 0 0 1.2cqw rgba(250,204,21,0.9), 0 0 2.2cqw rgba(56,189,248,0.75) !important;
+      filter: brightness(1.08);
+    }
+    /* Bottom rows / tickers shine */
+    .bot-bar, .live-ticker, .live-recent, .live-bot, .recent-strip {
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.38), 0 0 10px rgba(56,189,248,0.28);
+    }
+    .live-recent::after, .bot-bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 28%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.26), transparent);
+      animation: shinySweep 5.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    /* Top control bar polish */
+    .top-ctrl, .ui-btn.green, .ui-btn.purple, .ui-btn.orange, .ui-btn.yellow {
+      box-shadow: 0 0 10px rgba(255,255,255,0.12);
+    }
+    .match-pick-card {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .match-pick-card:hover { border-color: #fde047; background: #0f172a; }
+    .match-pick-card.active { border-color: #4ade80; background: rgba(34,197,94,0.15); }
+
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- TOP CONTROLS (HIDDEN IN PRISM MODE) -->
+    <div class="hide-in-prism">
+      <div class="topbar-ui">
+        <div class="btn-row">
+          <button id="okLiveBtn" class="ui-btn green" type="button">✓ OK • LIVE चालू करें</button>
+          <button id="prismBtn" class="ui-btn purple" type="button">📺 PRISM आड़ा URL मोड</button>
+          <button id="rotateBtn" class="ui-btn amber" type="button">↻ Full-Screen आड़ा</button>
+          <button id="autoCycleBtn" class="ui-btn active" type="button">↻ Over Auto-Cycle: ON</button>
+          <button id="apiBtn" class="ui-btn" type="button">⚙ API (5-Switch)</button>
+        </div>
+        <span id="statusPill" class="ui-btn" style="background:#0f172a;color:#fde047;border-color:#713f12;cursor:default;">DEMO / READY</span>
+      </div>
+
+      <!-- LEAGUE + ALL TEAMS PICKER -->
+      <div id="leagueRow" class="scroll-row" style="margin-bottom:5px;"></div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <span class="font-ui" style="font-size:11px;color:#94a3b8;font-weight:700;">MATCH:</span>
+        <select id="selT1" class="ui-sel"></select>
+        <span class="font-ui" style="font-size:11px;color:#facc15;font-weight:800;">VS</span>
+        <select id="selT2" class="ui-sel"></select>
+        <button id="swapTeamsBtn" class="ui-btn" type="button">⇄ Teams</button>
+      </div>
+
+      <!-- SCREEN VIEW TABS -->
+      <div class="scroll-row" style="margin-bottom:6px;">
+        <button data-tab="live" class="ui-btn tab-btn">LIVE</button>
+        <button data-tab="partnership" class="ui-btn tab-btn">PARTNERSHIP</button>
+        <button data-tab="playing11" class="ui-btn tab-btn">PLAYING 11</button>
+        <button data-tab="bowling" class="ui-btn tab-btn">BOWLING</button>
+        <button data-tab="venue" class="ui-btn tab-btn">WEATHER &amp; VENUE</button>
+        <button data-tab="vs" class="ui-btn tab-btn">VS INTRO</button>
+        <button data-tab="h2h" class="ui-btn tab-btn">HEAD-TO-HEAD</button>
+        <button data-tab="summary" class="ui-btn tab-btn">SUMMARY</button>
+      </div>
+    </div>
+
+    <!-- 16:9 EXACT BROADCAST STAGE -->
+    <div id="stageWrap" class="stage-wrap">
+      <div id="broadcastFrame" class="broadcast-frame">
+        <div class="tv-root">
+          <!-- TOP HEADER -->
+          <div class="hdr">
+            <div id="hdrLeft" class="hdr-left">
+              <div id="ribbonL" class="ribbon-l">SRI LANKA</div>
+              <span class="score-v">SCORE</span>
+              <span id="hdrScore" class="big-score tabnum">62/2</span>
+              <span id="hdrOv" class="big-ov tabnum">6.1</span>
+            </div>
+            <div class="hdr-center">
+              <div id="hdrBlast" class="hdr-blast"><span id="blastTxt" class="blast-txt"></span></div>
+              <button id="flagBtn1" type="button" class="flag-orbit" title="Team 1 Playing 11">
+                <span id="flagWrap1" class="flag-svg-wrap"></span>
+              </button>
+              <div class="hdr-mid-txt">
+                <div id="midL1" class="mid-l1">TARGET: 260</div>
+                <div id="midL2" class="mid-l2">RRR: 13.00</div>
+              </div>
+              <button id="flagBtn2" type="button" class="flag-orbit rev" title="Team 2 Playing 11">
+                <span id="flagWrap2" class="flag-svg-wrap"></span>
+              </button>
+            </div>
+            <div id="hdrRight" class="hdr-right">
+              <div id="ribbonR" class="ribbon-r">INDIA</div>
+              <div class="bowl-big"><span>🔴</span><span>BOWLING</span></div>
+            </div>
+          </div>
+          <!-- BODY -->
+          <div id="tvBody" style="position:relative;width:100%;height:100%;overflow:hidden;"></div>
+        </div>
+        <div id="introLayer"></div>
+      </div>
+    </div>
+    <button id="exitBtn" class="exit-btn" type="button">✕ सीधा करें (Exit)</button>
+
+    <!-- MANUAL CONTROLS (HIDDEN IN PRISM) -->
+    <div class="ctrl-panel hide-in-prism">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+        <span style="font-size:12px;font-weight:800;color:#fde047;">LIVE BALL CONTROLS (नया बैटर/बॉलर आने पर 1 बार Stats पॉप होगा)</span>
+        <div class="btn-row">
+          <button id="autoBallBtn" class="ui-btn" style="background:#4f46e5;border-color:#818cf8;" type="button">▶ Auto Ball</button>
+          <button id="swapBtn" class="ui-btn" type="button">⇄ Strike</button>
+          <button id="innBtn" class="ui-btn" type="button">⇄ Innings</button>
+          <button id="undoBtn" class="ui-btn" type="button">↶ Undo</button>
+          <button id="resetBtn" class="ui-btn red" type="button">Reset</button>
+        </div>
+      </div>
+      <div class="ball-grid">
+        <button data-b="0" class="b-btn">0</button>
+        <button data-b="1" class="b-btn">1</button>
+        <button data-b="2" class="b-btn">2</button>
+        <button data-b="3" class="b-btn">3</button>
+        <button data-b="4" class="b-btn b4">4</button>
+        <button data-b="6" class="b-btn b6">6</button>
+        <button data-b="W" class="b-btn bw">W</button>
+        <button data-b="wd" class="b-btn be">WD</button>
+        <button data-b="nb" class="b-btn be">NB</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;">
+        <input id="quickPaste" type="text" placeholder="सीधा स्कोर लिखें: जैसे 152/3 (16.4)" style="flex:1;min-width:190px;padding:7px 10px;border-radius:7px;background:#020617;border:1px solid #334155;color:#fff;font-size:12px;" />
+        <button id="pasteBtn" class="ui-btn green" type="button">Update</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5-API AUTO-SWITCH MODAL -->
+  <div id="apiModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <div style="padding:12px 14px;background:#1e293b;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:14px;font-weight:800;">5-API Auto-Switch &amp; Daily Quota Manager</div>
+          <div style="font-size:11px;color:#cbd5e1;">एक खत्म होते ही अगली API अपने आप चालू होगी • Keys सिर्फ़ आपके फ़ोन में सेव होंगी</div>
+        </div>
+        <button id="closeApiBtn" class="ui-btn" type="button">✕</button>
+      </div>
+      <div style="padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:11px;">
+          <div style="background:#020617;border:1px solid #334155;border-radius:8px;padding:7px;">
+            <div style="color:#94a3b8;font-weight:700;margin-bottom:4px;">Speed</div>
+            <select id="pollSel" class="ui-sel" style="width:100%;">
+              <option value="15">15 सेकंड</option>
+              <option value="30">30 सेकंड</option>
+              <option value="45" selected>45 सेकंड</option>
+              <option value="60">60 सेकंड</option>
+            </select>
+          </div>
+          <div style="background:#020617;border:1px solid #334155;border-radius:8px;padding:7px;">
+            <div style="color:#94a3b8;font-weight:700;margin-bottom:4px;">Filter</div>
+            <input id="filterInp" type="text" placeholder="IND / CSK" style="width:100%;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px;" />
+          </div>
+          <div style="background:#020617;border:1px solid #334155;border-radius:8px;padding:7px;display:flex;flex-direction:column;justify-content:center;">
+            <div style="color:#94a3b8;font-weight:700;">आज बाकी</div>
+            <div id="quotaTotal" style="font-size:13px;font-weight:900;color:#4ade80;" class="tabnum">0 / 1,350</div>
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;background:#020617;border:1px solid #334155;border-radius:8px;padding:8px;cursor:pointer;">
+          <input id="bbBonusChk" type="checkbox" style="width:16px;height:16px;accent-color:#22c55e;" />
+          <span><strong>Big Balls Data</strong> पर GitHub लॉगिन (1,000 → <strong>2,000/दिन</strong>)</span>
+        </label>
+        <div id="provList" style="display:flex;flex-direction:column;gap:7px;"></div>
+                <div id="liveMatchesBox" class="hidden" style="background:#020617;border:1px solid #38bdf8;border-radius:8px;padding:8px;">
+          <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:5px;">LIVE MATCHES (जिस मैच पर क्लिक करेंगे वही लोड होगा):</div>
+          <div id="liveMatchesList" style="display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;"></div>
+        </div>
+        <div id="apiMsg" class="hidden" style="font-size:12px;padding:8px;border-radius:8px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="saveApiBtn" class="ui-btn green" style="flex:1;" type="button">Save &amp; Connect API</button>
+          <button id="resetQuotaBtn" class="ui-btn" type="button">Reset Today</button>
+          <button id="clearApiBtn" class="ui-btn red" type="button">Clear Keys</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const STORAGE_KEY = "broadcast_cricket_v4_exact";
+    const SHOT_ZONES = [
+      { label: "FINE LEG", x: 34, y: 18 },
+      { label: "THIRD MAN", x: 66, y: 18 },
+      { label: "POINT", x: 84, y: 42 },
+      { label: "DEEP EXTRA COVER", x: 80, y: 74 },
+      { label: "LONG OFF", x: 64, y: 86 },
+      { label: "LONG ON", x: 36, y: 86 },
+      { label: "MID WICKET", x: 18, y: 66 },
+      { label: "SQUARE LEG", x: 16, y: 38 }
+    ];
+
+    /* ============ CRISP SVG FLAGS & TEAM CRESTS (NEVER EMOJI DOTS!) ============ */
+    function teamCrestSVG(code, color, dark, short) {
+      const c = (code || short || "").toUpperCase();
+      if (c === "IND" || c === "IND-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="33.4" fill="#ff9933"/><rect y="33.3" width="100" height="33.4" fill="#fff"/><rect y="66.6" width="100" height="33.4" fill="#138808"/><circle cx="50" cy="50" r="12" fill="none" stroke="#000080" stroke-width="3"/><circle cx="50" cy="50" r="3" fill="#000080"/></svg>`;
+      if (c === "SL" || c === "SL-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffbe29"/><rect x="8" y="8" width="18" height="84" fill="#00534e"/><rect x="26" y="8" width="18" height="84" fill="#eb7400"/><rect x="46" y="8" width="46" height="84" fill="#8d153a"/><circle cx="69" cy="50" r="14" fill="#ffbe29"/></svg>`;
+      if (c === "AUS" || c === "AUS-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#00008b"/><rect width="50" height="50" fill="#012169"/><path d="M0 0L50 50M50 0L0 50" stroke="#fff" stroke-width="8"/><path d="M25 0V50M0 25H50" stroke="#fff" stroke-width="10"/><path d="M25 0V50M0 25H50" stroke="#c8102e" stroke-width="6"/><circle cx="72" cy="68" r="6" fill="#fff"/><circle cx="78" cy="30" r="5" fill="#fff"/></svg>`;
+      if (c === "ENG" || c === "ENG-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><rect x="40" width="20" height="100" fill="#cf142b"/><rect y="40" width="100" height="20" fill="#cf142b"/></svg>`;
+      if (c === "PAK" || c === "PAK-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#01411c"/><rect width="26" height="100" fill="#fff"/><circle cx="63" cy="50" r="22" fill="#fff"/><circle cx="69" cy="45" r="19" fill="#01411c"/></svg>`;
+      if (c === "SA" || c === "SA-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="50" fill="#e03c31"/><rect y="50" width="100" height="50" fill="#001489"/><path d="M0 0L50 50L0 100" fill="#000"/><path d="M0 10L42 50L0 90M42 50H100" fill="none" stroke="#fff" stroke-width="16"/><path d="M0 10L42 50L0 90M42 50H100" fill="none" stroke="#007749" stroke-width="10"/></svg>`;
+      if (c === "NZ" || c === "NZ-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#00247d"/><rect width="50" height="50" fill="#012169"/><path d="M25 0V50M0 25H50" stroke="#fff" stroke-width="10"/><path d="M25 0V50M0 25H50" stroke="#cc142b" stroke-width="5"/><circle cx="75" cy="30" r="6" fill="#cc142b" stroke="#fff" stroke-width="2"/><circle cx="75" cy="70" r="6" fill="#cc142b" stroke="#fff" stroke-width="2"/></svg>`;
+      if (c === "BAN" || c === "BAN-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#006a4e"/><circle cx="46" cy="50" r="22" fill="#f42a41"/></svg>`;
+      if (c === "WI" || c === "WI-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#7b002c"/><circle cx="50" cy="50" r="34" fill="#facc15"/><circle cx="50" cy="50" r="26" fill="#7b002c"/><text x="50" y="60" text-anchor="middle" fill="#fde047" font-size="30" font-weight="900" font-family="Barlow Condensed,sans-serif">WI</text></svg>`;
+      if (c === "AFG") return `<svg viewBox="0 0 100 100"><rect width="33.3" height="100" fill="#000"/><rect x="33.3" width="33.4" height="100" fill="#bf0000"/><rect x="66.7" width="33.3" height="100" fill="#009900"/><circle cx="50" cy="50" r="14" fill="none" stroke="#fff" stroke-width="3"/></svg>`;
+      if (c === "IRE" || c === "IRE-W") return `<svg viewBox="0 0 100 100"><rect width="33.3" height="100" fill="#169b62"/><rect x="33.3" width="33.4" height="100" fill="#fff"/><rect x="66.7" width="33.3" height="100" fill="#ff883e"/></svg>`;
+      if (c === "NED") return `<svg viewBox="0 0 100 100"><rect width="100" height="33.4" fill="#ae1c28"/><rect y="33.3" width="100" height="33.4" fill="#fff"/><rect y="66.6" width="100" height="33.4" fill="#21468b"/></svg>`;
+      if (c === "SCO" || c === "SCO-W") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#005eb8"/><path d="M0 0L100 100M100 0L0 100" stroke="#fff" stroke-width="18"/></svg>`;
+      if (c === "ZIM") return `<svg viewBox="0 0 100 100"><rect width="100" height="20" fill="#006400"/><rect y="20" width="100" height="20" fill="#ffd200"/><rect y="40" width="100" height="20" fill="#d40000"/><rect y="60" width="100" height="20" fill="#000"/><rect y="80" width="100" height="20" fill="#006400"/><polygon points="0,0 45,50 0,100" fill="#fff" stroke="#000" stroke-width="4"/></svg>`;
+      if (c === "NEP") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#003893"/><polygon points="18,10 82,48 42,48 86,90 18,90" fill="#dc143c" stroke="#fff" stroke-width="4"/></svg>`;
+      if (c === "UAE") return `<svg viewBox="0 0 100 100"><rect width="100" height="33.4" fill="#00732f"/><rect y="33.3" width="100" height="33.4" fill="#fff"/><rect y="66.6" width="100" height="33.4" fill="#000"/><rect width="26" height="100" fill="#f00"/></svg>`;
+      if (c === "USA") return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#b22234"/><rect y="14" width="100" height="14" fill="#fff"/><rect y="42" width="100" height="14" fill="#fff"/><rect y="70" width="100" height="14" fill="#fff"/><rect width="46" height="46" fill="#3c3b6e"/></svg>`;
+      /* Franchise / Domestic / League Broadcast Crest */
+      const label = (short || c || "TM").slice(0, 3);
+      return `<svg viewBox="0 0 100 100"><defs><radialGradient id="cg_${label}" cx="30%" cy="25%"><stop offset="0%" stop-color="#fff" stop-opacity="0.35"/><stop offset="100%" stop-color="${dark || '#0f172a'}"/></radialGradient></defs><rect width="100" height="100" fill="${color || '#0b52c9'}"/><rect width="100" height="100" fill="url(#cg_${label})"/><circle cx="50" cy="50" r="41" fill="none" stroke="#fde047" stroke-width="5"/><text x="50" y="61" text-anchor="middle" fill="#fff" font-size="${label.length > 2 ? 32 : 38}" font-weight="900" font-family="Barlow Condensed,sans-serif">${label}</text></svg>`;
+    }
+
+    /* ============ FULL LEAGUE & TEAM ROSTER DATABASE ============ */
+    const LEAGUES = [
+      {
+        id: "men_intl", label: "Men's Intl (15)", series: "INTERNATIONAL T20I • 2026", stadium: "NIRANJAN SHAH STADIUM", overs: 20, toss: "TOSS: INDIA CHOSE TO BOWL FIRST",
+        teams: [
+          { name: "SRI LANKA", short: "SL", color: "#9e7a18", dark: "#5f4709" },
+          { name: "INDIA", short: "IND", color: "#0b52c9", dark: "#052c7a" },
+          { name: "AUSTRALIA", short: "AUS", color: "#ca8a04", dark: "#713f12" },
+          { name: "ENGLAND", short: "ENG", color: "#b91c1c", dark: "#7f1d1d" },
+          { name: "SOUTH AFRICA", short: "SA", color: "#15803d", dark: "#064e3b" },
+          { name: "NEW ZEALAND", short: "NZ", color: "#1f2937", dark: "#030712" },
+          { name: "PAKISTAN", short: "PAK", color: "#166534", dark: "#052e16" },
+          { name: "WEST INDIES", short: "WI", color: "#881337", dark: "#4c0519" },
+          { name: "BANGLADESH", short: "BAN", color: "#047857", dark: "#064e3b" },
+          { name: "AFGHANISTAN", short: "AFG", color: "#1d4ed8", dark: "#172554" },
+          { name: "ZIMBABWE", short: "ZIM", color: "#dc2626", dark: "#7f1d1d" },
+          { name: "IRELAND", short: "IRE", color: "#16a34a", dark: "#14532d" },
+          { name: "NETHERLANDS", short: "NED", color: "#ea580c", dark: "#7c2d12" },
+          { name: "SCOTLAND", short: "SCO", color: "#1e3a8a", dark: "#0f172a" },
+          { name: "NEPAL", short: "NEP", color: "#be123c", dark: "#881337" }
+        ]
+      },
+      {
+        id: "women_intl", label: "Women's Intl (12)", series: "WOMEN'S T20I • 2026", stadium: "DY PATIL STADIUM", overs: 20, toss: "TOSS: IND-W CHOSE TO BAT",
+        teams: [
+          { name: "INDIA WOMEN", short: "IND-W", color: "#0b52c9", dark: "#052c7a" },
+          { name: "AUS WOMEN", short: "AUS-W", color: "#ca8a04", dark: "#713f12" },
+          { name: "ENG WOMEN", short: "ENG-W", color: "#b91c1c", dark: "#7f1d1d" },
+          { name: "SA WOMEN", short: "SA-W", color: "#15803d", dark: "#064e3b" },
+          { name: "NZ WOMEN", short: "NZ-W", color: "#1f2937", dark: "#030712" },
+          { name: "PAK WOMEN", short: "PAK-W", color: "#166534", dark: "#052e16" },
+          { name: "SL WOMEN", short: "SL-W", color: "#9e7a18", dark: "#5f4709" },
+          { name: "WI WOMEN", short: "WI-W", color: "#881337", dark: "#4c0519" },
+          { name: "BAN WOMEN", short: "BAN-W", color: "#047857", dark: "#064e3b" },
+          { name: "IRE WOMEN", short: "IRE-W", color: "#16a34a", dark: "#14532d" },
+          { name: "SCO WOMEN", short: "SCO-W", color: "#1e3a8a", dark: "#0f172a" },
+          { name: "THA WOMEN", short: "THA-W", color: "#2563eb", dark: "#1e3a8a" }
+        ]
+      },
+      {
+        id: "ipl", label: "IPL (10)", series: "IPL 2026 • T20", stadium: "WANKHEDE STADIUM", overs: 20, toss: "TOSS: MI CHOSE TO BOWL",
+        teams: [
+          { name: "CHENNAI SUPER KINGS", short: "CSK", color: "#ca8a04", dark: "#854d0e" },
+          { name: "MUMBAI INDIANS", short: "MI", color: "#0b52c9", dark: "#052c7a" },
+          { name: "ROYAL CHALLENGERS", short: "RCB", color: "#b91c1c", dark: "#7f1d1d" },
+          { name: "KOLKATA KNIGHTS", short: "KKR", color: "#5b21b6", dark: "#2e1065" },
+          { name: "SUNRISERS HYD", short: "SRH", color: "#ea580c", dark: "#9a3412" },
+          { name: "RAJASTHAN ROYALS", short: "RR", color: "#db2777", dark: "#831843" },
+          { name: "DELHI CAPITALS", short: "DC", color: "#1d4ed8", dark: "#1e3a8a" },
+          { name: "PUNJAB KINGS", short: "PBKS", color: "#dc2626", dark: "#7f1d1d" },
+          { name: "GUJARAT TITANS", short: "GT", color: "#0f766e", dark: "#134e4a" },
+          { name: "LUCKNOW GIANTS", short: "LSG", color: "#0284c7", dark: "#0c4a6e" }
+        ]
+      },
+      {
+        id: "wpl", label: "WPL (5)", series: "WPL 2026 • T20", stadium: "CHINNASWAMY STADIUM", overs: 20, toss: "TOSS: RCB-W CHOSE TO BAT",
+        teams: [
+          { name: "MUMBAI INDIANS W", short: "MI-W", color: "#0b52c9", dark: "#052c7a" },
+          { name: "RCB WOMEN", short: "RCB-W", color: "#b91c1c", dark: "#7f1d1d" },
+          { name: "DELHI CAPITALS W", short: "DC-W", color: "#1d4ed8", dark: "#1e3a8a" },
+          { name: "GUJARAT GIANTS W", short: "GG-W", color: "#ea580c", dark: "#9a3412" },
+          { name: "UP WARRIORZ", short: "UPW", color: "#7e22ce", dark: "#4c1d95" }
+        ]
+      },
+      {
+        id: "psl", label: "PSL (6)", series: "PSL 2026 • T20", stadium: "GADDAFI STADIUM", overs: 20, toss: "TOSS: LQ CHOSE TO BAT",
+        teams: [
+          { name: "LAHORE QALANDARS", short: "LQ", color: "#15803d", dark: "#14532d" },
+          { name: "KARACHI KINGS", short: "KK", color: "#0369a1", dark: "#0c4a6e" },
+          { name: "ISLAMABAD UNITED", short: "IU", color: "#dc2626", dark: "#7f1d1d" },
+          { name: "PESHAWAR ZALMI", short: "PZ", color: "#ca8a04", dark: "#713f12" },
+          { name: "QUETTA GLADIATORS", short: "QG", color: "#6d28d9", dark: "#3b0764" },
+          { name: "MULTAN SULTANS", short: "MS", color: "#0f766e", dark: "#115e59" }
+        ]
+      },
+      {
+        id: "bbl", label: "BBL (8)", series: "BBL 2026 • T20", stadium: "MCG MELBOURNE", overs: 20, toss: "TOSS: SIXERS CHOSE TO BOWL",
+        teams: [
+          { name: "MELBOURNE STARS", short: "STA", color: "#16a34a", dark: "#14532d" },
+          { name: "SYDNEY SIXERS", short: "SIX", color: "#be185d", dark: "#831843" },
+          { name: "PERTH SCORCHERS", short: "SCO", color: "#ea580c", dark: "#9a3412" },
+          { name: "BRISBANE HEAT", short: "HEA", color: "#0891b2", dark: "#155e75" },
+          { name: "HOBART HURRICANES", short: "HUR", color: "#7c3aed", dark: "#4c1d95" },
+          { name: "ADELAIDE STRIKERS", short: "STR", color: "#0284c7", dark: "#0c4a6e" },
+          { name: "MELBOURNE RENEGADES", short: "REN", color: "#dc2626", dark: "#7f1d1d" },
+          { name: "SYDNEY THUNDER", short: "THU", color: "#65a30d", dark: "#365314" }
+        ]
+      },
+      {
+        id: "t10", label: "T10 Dubai (8)", series: "DUBAI T10 • 2026", stadium: "SHEIKH ZAYED STADIUM", overs: 10, toss: "TOSS: DG CHOSE TO BAT",
+        teams: [
+          { name: "DECCAN GLADIATORS", short: "DG", color: "#0f766e", dark: "#115e59" },
+          { name: "TEAM ABU DHABI", short: "TAD", color: "#1d4ed8", dark: "#1e3a8a" },
+          { name: "NORTHERN WARRIORS", short: "NW", color: "#ca8a04", dark: "#713f12" },
+          { name: "BANGLA TIGERS", short: "BT", color: "#ea580c", dark: "#9a3412" },
+          { name: "DELHI BULLS", short: "DB", color: "#b91c1c", dark: "#7f1d1d" },
+          { name: "MORRISVILLE SAMP", short: "MSA", color: "#16a34a", dark: "#14532d" },
+          { name: "CHENNAI BRAVES", short: "CB", color: "#d97706", dark: "#78350f" },
+          { name: "NEW YORK STRIKERS", short: "NYS", color: "#0284c7", dark: "#0c4a6e" }
+        ]
+      },
+      {
+        id: "ranji", label: "Ranji / SMAT / VHT (16)", series: "DOMESTIC CRICKET • 2026", stadium: "SMS STADIUM JAIPUR", overs: 20, toss: "TOSS: RAJ CHOSE TO BAT",
+        teams: [
+          { name: "MUMBAI", short: "MUM", color: "#0b52c9", dark: "#052c7a" },
+          { name: "RAJASTHAN", short: "RAJ", color: "#ea580c", dark: "#9a3412" },
+          { name: "DELHI", short: "DEL", color: "#6d28d9", dark: "#3b0764" },
+          { name: "KARNATAKA", short: "KAR", color: "#b91c1c", dark: "#7f1d1d" },
+          { name: "TAMIL NADU", short: "TN", color: "#ca8a04", dark: "#713f12" },
+          { name: "GUJARAT", short: "GUJ", color: "#0284c7", dark: "#0c4a6e" },
+          { name: "BENGAL", short: "BEN", color: "#1d4ed8", dark: "#1e3a8a" },
+          { name: "UTTAR PRADESH", short: "UP", color: "#15803d", dark: "#14532d" },
+          { name: "VIDARBHA", short: "VID", color: "#be123c", dark: "#881337" },
+          { name: "SAURASHTRA", short: "SAU", color: "#d97706", dark: "#78350f" },
+          { name: "PUNJAB", short: "PUN", color: "#dc2626", dark: "#7f1d1d" },
+          { name: "HARYANA", short: "HAR", color: "#0f766e", dark: "#115e59" },
+          { name: "HYDERABAD", short: "HYD", color: "#7e22ce", dark: "#4c1d95" },
+          { name: "BARODA", short: "BAR", color: "#0369a1", dark: "#0c4a6e" },
+          { name: "MADHYA PRADESH", short: "MP", color: "#4338ca", dark: "#1e1b4b" },
+          { name: "JHARKHAND", short: "JHA", color: "#16a34a", dark: "#14532d" }
+        ]
+      }
+    ];
+
+    const DEMO_P1 = [
+      { n: "Kamindu Mendis", r: "LHB/SPIN" }, { n: "Lahiru Udara", r: "RHB" }, { n: "Kusal Mendis", r: "WK/RHB" },
+      { n: "Charith Asalanka", r: "CAPTAIN" }, { n: "Dasun Shanaka", r: "ALL-R" }, { n: "Janith Liyanage", r: "BAT" },
+      { n: "W Hasaranga", r: "SPIN" }, { n: "M Theekshana", r: "SPIN" }, { n: "T Ratnayake", r: "SPIN" },
+      { n: "Eshan Malinga", r: "SEAM" }, { n: "Nuwan Thushara", r: "SEAM" }
+    ];
+    const DEMO_P2 = [
+      { n: "Abhishek Sharma", r: "LHB/SPIN" }, { n: "Vaibhav Sooryavanshi", r: "LHB" }, { n: "Ishan Kishan", r: "WK/LHB" },
+      { n: "Shreyas Iyer", r: "CAPTAIN" }, { n: "Tilak Varma", r: "LHB" }, { n: "Naman Dhir", r: "ALL-R" },
+      { n: "Shivam Dube", r: "SEAM/BAT" }, { n: "Axar Patel", r: "SPIN" }, { n: "Arshdeep Singh", r: "SEAM" },
+      { n: "Varun Chakaravarthy", r: "SPIN" }, { n: "Mohammed Siraj", r: "SEAM" }
+    ];
+
+    const API_PROVIDERS = [
+      { id: "bigballs", name: "1. Big Balls Sports Data", role: "लाइव स्कोर (1,000 / 2,000 GitHub)", baseLimit: 1000, githubLimit: 2000, url: "https://bigballsdata.com/cricket-api" },
+      { id: "sportsapipro", name: "2. SportsAPIPro (Cricket V2)", role: "Playing 11 + Scorecard + H2H (100/दिन)", baseLimit: 100, url: "https://sportsapipro.com/real-time-sports-data-api" },
+      { id: "cricketdata", name: "3. CricketData.org", role: "लाइव स्कोर + बॉल-बाय-बॉल (100/दिन)", baseLimit: 100, url: "https://cricketdata.org/pricing/" },
+      { id: "highlightly", name: "4. Highlightly Cricket API", role: "बैकअप (100/दिन)", baseLimit: 100, url: "https://highlightly.net/cricket-api/" },
+      { id: "rapidapi", name: "5. Cricket-API.net (RapidAPI)", role: "अंतिम बैकअप (50/दिन)", baseLimit: 50, url: "https://cricket-api.net/cricket-api-tutorials/free-cricket-api-match-coverage-limits/" }
+    ];
+
+    function todayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
+    function makeGenericSquad(shortCode) {
+      const roles = ["BAT", "BAT", "WK/BAT", "CAPTAIN", "BAT", "ALL-R", "ALL-R", "SPIN", "SEAM", "SEAM", "SPIN"];
+      return roles.map((r, i) => ({ n: `${shortCode} Player ${i + 1}`, r }));
+    }
+    function syncTeamSquads(forceReset) {
+      const t = getTeams();
+      const n1 = t.t1.name.toUpperCase(), n2 = t.t2.name.toUpperCase();
+      if (forceReset) {
+        state.p1 = n1 === "SRI LANKA" ? DEMO_P1.map(x => ({ ...x })) : n1 === "INDIA" ? DEMO_P2.map(x => ({ ...x })) : makeGenericSquad(t.t1.short);
+        state.p2 = n2 === "INDIA" ? DEMO_P2.map(x => ({ ...x })) : n2 === "SRI LANKA" ? DEMO_P1.map(x => ({ ...x })) : makeGenericSquad(t.t2.short);
+        const isDefaultPair = (n1 === "SRI LANKA" && n2 === "INDIA") || (n1 === "INDIA" && n2 === "SRI LANKA");
+        state.stadium = isDefaultPair ? "NIRANJAN SHAH STADIUM" : `${t.t1.short} VS ${t.t2.short} • LIVE VENUE`;
+        state.toss = isDefaultPair ? "TOSS: INDIA CHOSE TO BOWL FIRST" : `${t.t1.name} VS ${t.t2.name} • API LIVE MATCH`;
+        state.series = isDefaultPair ? "" : `${t.lg.label.toUpperCase()} • ${t.t1.short} VS ${t.t2.short}`;
+        state.isDemoData = isDefaultPair;
+        state.selectedMatchId = null;
+        if (!isDefaultPair) {
+          state.runs = 0; state.wickets = 0; state.legalBalls = 0; state.target = 0;
+          state.extras = 0; state.fours = 0; state.sixes = 0; state.recent = [];
+          state.batStats = { 0: { r: 0, b: 0, f: 0, s: 0 }, 1: { r: 0, b: 0, f: 0, s: 0 } };
+          state.bowlStats = { 6: { o: 0, r: 0, w: 0, m: 0 } };
+          state.fow = []; state.lastWkt = "API से लाइव डेटा की प्रतीक्षा...";
+        }
+      }
+    }
+    function getP1() { return Array.isArray(state.p1) && state.p1.length ? state.p1 : DEMO_P1; }
+    function getP2() { return Array.isArray(state.p2) && state.p2.length ? state.p2 : DEMO_P2; }
+    function matchMatchesTeams(m, t1, t2, filter) {
+      const txt = JSON.stringify([m.name, m.t1, m.t2, m.team1, m.team2, m.homeTeam, m.awayTeam, m.series, m.status]).toLowerCase();
+      if (filter) return txt.includes(filter.toLowerCase());
+      const a = t1.name.toLowerCase(), aS = t1.short.toLowerCase();
+      const b = t2.name.toLowerCase(), bS = t2.short.toLowerCase();
+      const has1 = txt.includes(a) || new RegExp(`\b${aS}\b`, "i").test(txt);
+      const has2 = txt.includes(b) || new RegExp(`\b${bS}\b`, "i").test(txt);
+      return has1 && has2;
+    }
+    function applyApiMatch(m) {
+      if (!m) return;
+      state.selectedMatchId = m.id || m.matchId || m.name || "selected";
+      state.isDemoData = false;
+      if (m.venue || m.stadium) state.stadium = String(m.venue || m.stadium).toUpperCase();
+      if (m.status || m.toss) state.toss = String(m.status || m.toss).toUpperCase();
+      if (m.series || m.matchType) state.series = String(m.series || m.matchType).toUpperCase();
+      const scoreRaw = m.t1s || (Array.isArray(m.score) && m.score[0] ? `${m.score[0].r}/${m.score[0].w} (${m.score[0].o})` : (m.score?.home || m.score || ""));
+      const sc = String(scoreRaw).match(/(\d{1,3})\s*[\/-]\s*(\d{1,2})(?:\s*\(?(\d{1,3})(?:\.(\d))?\)?)?/);
+      if (sc) {
+        state.runs = Number(sc[1]);
+        state.wickets = Math.min(10, Number(sc[2]));
+        if (sc[3]) state.legalBalls = Number(sc[3]) * 6 + (sc[4] ? Math.min(5, Number(sc[4])) : 0);
+      }
+      // Override team labels inside ribbon if API returns explicit names
+      const t1Name = m.t1 || m.team1 || (m.teams && m.teams[0]) || "";
+      const t2Name = m.t2 || m.team2 || (m.teams && m.teams[1]) || "";
+      if (t1Name) state.apiT1Name = String(t1Name).replace(/\s*\[.*\]/, "").trim().toUpperCase();
+      if (t2Name) state.apiT2Name = String(t2Name).replace(/\s*\[.*\]/, "").trim().toUpperCase();
+      // If API returns explicit batting/bowling player names
+      if (Array.isArray(m.batting) && m.batting.length) {
+        state.p1 = m.batting.slice(0, 11).map((x, i) => ({ n: x.batsman?.name || x.name || `Batter ${i+1}`, r: "LIVE" }));
+      }
+      if (Array.isArray(m.bowling) && m.bowling.length) {
+        state.p2 = m.bowling.slice(0, 11).map((x, i) => ({ n: x.bowler?.name || x.name || `Bowler ${i+1}`, r: "LIVE" }));
+      }
+      render();
+      renderLiveMatchesBox();
+    }
+    function renderLiveMatchesBox() {
+      const box = document.getElementById("liveMatchesBox");
+      const listEl = document.getElementById("liveMatchesList");
+      if (!box || !listEl) return;
+      if (!state.liveMatches || !state.liveMatches.length) { box.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      listEl.innerHTML = state.liveMatches.slice(0, 20).map((m, idx) => {
+        const title = m.name || `${m.t1 || m.team1 || "Team 1"} vs ${m.t2 || m.team2 || "Team 2"}`;
+        const st = m.status || m.t1s || "";
+        const isAct = state.selectedMatchId && state.selectedMatchId === (m.id || m.matchId || m.name);
+        return `<div class="match-pick-card ${isAct ? 'active' : ''}" data-midx="${idx}"><div><div style="font-weight:800;color:#fff;">${title}</div><div style="color:#94a3b8;font-size:10px;">${st}</div></div><span style="color:#fde047;font-weight:800;">लोड़ करें</span></div>`;
+      }).join("");
+      listEl.querySelectorAll("[data-midx]").forEach(el => {
+        el.onclick = () => {
+          applyApiMatch(state.liveMatches[Number(el.dataset.midx)]);
+          toast("लाइव मैच लोड हो गया!");
+        };
+      });
+    }
+
+
+    const state = {
+      leagueId: "men_intl", t1Idx: 0, t2Idx: 1, tab: "live", p11Side: 2, autoCycle: true, cycleTimer: null,
+      p1: DEMO_P1.map(x => ({ ...x })), p2: DEMO_P2.map(x => ({ ...x })),
+      stadium: "NIRANJAN SHAH STADIUM", toss: "TOSS: INDIA CHOSE TO BOWL FIRST", series: "",
+      liveMatches: [], selectedMatchId: null, isDemoData: true,
+      apiKeys: { bigballs: "", sportsapipro: "", cricketdata: "", highlightly: "", rapidapi: "" },
+      apiQuota: { date: todayKey(), used: {}, exhausted: {} }, bbGithubBonus: false, pollSeconds: 45, matchFilter: "",
+      activeProvider: null, liveActive: false, liveTimer: null,
+      runs: 62, wickets: 2, legalBalls: 37, target: 260, extras: 4, fours: 10, sixes: 2,
+      strikerIdx: 0, nonStrikerIdx: 1, bowlerIdx: 6,
+      batStats: { 0: { r: 30, b: 14, f: 4, s: 2 }, 1: { r: 30, b: 16, f: 6, s: 0 } },
+      bowlStats: { 6: { o: 1, r: 4, w: 0, m: 0 }, 8: { o: 18, r: 24, w: 1, m: 0 }, 9: { o: 12, r: 19, w: 1, m: 0 }, 10: { o: 6, r: 15, w: 0, m: 0 } },
+      fow: [{ s: "12-1", o: "1.4" }, { s: "48-2", o: "4.5" }],
+      recent: ["0","4","0","6","4","Ov","0","4","4","1","1","0","Ov","4"],
+      lastShotIdx: 3, lastWkt: "Kusal Mendis 2(5) - 48/2",
+      seenBatters: new Set([0, 1]), seenBowlers: new Set([6]),
+      history: [], autoBallTimer: null
+    };
+
+    function lgObj() { return LEAGUES.find(l => l.id === state.leagueId) || LEAGUES[0]; }
+    function team1() { const l = lgObj(); return l.teams[state.t1Idx] || l.teams[0]; }
+    function team2() { const l = lgObj(); return l.teams[state.t2Idx] || l.teams[1] || l.teams[0]; }
+    function getTeams() { return { lg: lgObj(), t1: team1(), t2: team2() }; }
+    function fmtOv(b) { return `${Math.floor(b/6)}.${b%6}`; }
+    function ensureStat(o, k, d) { if (!o[k]) o[k] = { ...d }; return o[k]; }
+    function getLim(p) { return (p.id === "bigballs" && state.bbGithubBonus) ? p.githubLimit : p.baseLimit; }
+    function hasKey() { return API_PROVIDERS.some(p => (state.apiKeys[p.id] || "").trim()); }
+
+    function loadStorage() {
+      try {
+        const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (d) {
+          state.apiKeys = Object.assign(state.apiKeys, d.apiKeys || {});
+          if (d.apiQuota && d.apiQuota.date === todayKey()) state.apiQuota = d.apiQuota;
+          state.bbGithubBonus = Boolean(d.bbGithubBonus);
+          state.pollSeconds = Number(d.pollSeconds) || 45;
+          state.matchFilter = d.matchFilter || "";
+        }
+      } catch (e) {}
+    }
+    function saveStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          apiKeys: state.apiKeys, apiQuota: state.apiQuota, bbGithubBonus: state.bbGithubBonus,
+          pollSeconds: state.pollSeconds, matchFilter: state.matchFilter
+        }));
+      } catch (e) {}
+    }
+
+    let tt = null;
+    function toast(m) {
+      const el = document.getElementById("toast"); el.textContent = m; el.classList.remove("hidden");
+      clearTimeout(tt); tt = setTimeout(() => el.classList.add("hidden"), 2300);
+    }
+
+    function showOneTimeIntro(title, sub) {
+      const layer = document.getElementById("introLayer");
+      layer.innerHTML = `<div class="intro-toast"><div style="font-size:1.4cqw;color:#fde047;font-weight:800;">${title}</div><div style="font-size:2.4cqw;color:#fff;font-weight:800;">${sub}</div></div>`;
+      setTimeout(() => { layer.innerHTML = ""; }, 4600);
+    }
+
+    function triggerBlast(t, txt) {
+      const el = document.getElementById("hdrBlast");
+      document.getElementById("blastTxt").textContent = txt;
+      el.className = "hdr-blast"; void el.offsetWidth;
+      if (t === "6") el.classList.add("blast-six");
+      else if (t === "4") el.classList.add("blast-four");
+      else if (t === "W") el.classList.add("blast-wkt");
+    }
+
+    function overCycle() {
+      if (!state.autoCycle) return;
+      clearTimeout(state.cycleTimer);
+      const seq = ["partnership", "bowling", "playing11", "live"];
+      let i = 0;
+      const run = () => {
+        if (!state.autoCycle) return;
+        state.tab = seq[i++]; render();
+        if (i < seq.length) state.cycleTimer = setTimeout(run, 5000);
+      };
+      run();
+    }
+
+    function applyBall(b) {
+      state.history.push(JSON.stringify({
+        runs: state.runs, wickets: state.wickets, legalBalls: state.legalBalls, fours: state.fours, sixes: state.sixes,
+        strikerIdx: state.strikerIdx, nonStrikerIdx: state.nonStrikerIdx, extras: state.extras,
+        recent: [...state.recent], batStats: state.batStats, bowlStats: state.bowlStats, fow: [...state.fow]
+      }));
+      if (state.history.length > 20) state.history.shift();
+      const bs = ensureStat(state.batStats, state.strikerIdx, { r: 0, b: 0, f: 0, s: 0 });
+      const bw = ensureStat(state.bowlStats, state.bowlerIdx, { o: 0, r: 0, w: 0, m: 0 });
+      if (b === "wd" || b === "nb") { state.runs++; state.extras++; bw.r++; state.recent.push(b); }
+      else if (b === "W") {
+        state.wickets = Math.min(10, state.wickets + 1); state.legalBalls++; bs.b++; bw.o++; bw.w++;
+        state.lastWkt = `${getP1()[state.strikerIdx]?.n || "Batter"} ${bs.r}(${bs.b}) - ${state.runs}/${state.wickets}`;
+        state.fow.push({ s: `${state.runs}-${state.wickets}`, o: fmtOv(state.legalBalls) });
+        const nextIdx = Math.min(10, Math.max(state.strikerIdx, state.nonStrikerIdx) + 1);
+        state.strikerIdx = nextIdx;
+        if (!state.seenBatters.has(nextIdx)) {
+          state.seenBatters.add(nextIdx);
+          showOneTimeIntro("NEW BATTER (1st TIME)", `${getP1()[nextIdx].n} • ${getP1()[nextIdx].r}`);
+        }
+        state.recent.push("W"); triggerBlast("W", "WICKET!");
+      } else {
+        const n = Number(b);
+        state.runs += n; state.legalBalls++; bs.r += n; bs.b++; bw.o++; bw.r += n;
+        if (n === 4) { state.fours++; bs.f++; state.lastShotIdx = Math.floor(Math.random()*8); triggerBlast("4", "FOUR!"); }
+        if (n === 6) { state.sixes++; bs.s++; state.lastShotIdx = Math.floor(Math.random()*8); triggerBlast("6", "SIX!"); }
+        if (n % 2 === 1) [state.strikerIdx, state.nonStrikerIdx] = [state.nonStrikerIdx, state.strikerIdx];
+        state.recent.push(String(n));
+      }
+      if (b !== "wd" && b !== "nb" && state.legalBalls > 0 && state.legalBalls % 6 === 0) {
+        state.recent.push("Ov");
+        [state.strikerIdx, state.nonStrikerIdx] = [state.nonStrikerIdx, state.strikerIdx];
+        const nextBowler = [6, 8, 9, 10].find(idx => idx !== state.bowlerIdx) || 8;
+        state.bowlerIdx = nextBowler;
+        if (!state.seenBowlers.has(nextBowler)) {
+          state.seenBowlers.add(nextBowler);
+          showOneTimeIntro("NEW BOWLER (1st TIME)", `${getP2()[nextBowler].n} • ${getP2()[nextBowler].r}`);
+        }
+        overCycle();
+      }
+      if (state.recent.length > 14) state.recent = state.recent.slice(-14);
+      render();
+    }
+
+    function groundSvg(shotIdx) {
+      const z = SHOT_ZONES[shotIdx % SHOT_ZONES.length];
+      return `
+        <svg viewBox="0 0 200 200" style="width:94%;height:94%;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.7));">
+          <defs>
+            <linearGradient id="stripedGrass" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#4d7c0f"/><stop offset="16%" stop-color="#65a30d"/>
+              <stop offset="32%" stop-color="#4d7c0f"/><stop offset="48%" stop-color="#65a30d"/>
+              <stop offset="64%" stop-color="#4d7c0f"/><stop offset="80%" stop-color="#65a30d"/>
+              <stop offset="100%" stop-color="#4d7c0f"/>
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="100" r="95" fill="url(#stripedGrass)" stroke="#e2e8f0" stroke-width="6"/>
+          <ellipse cx="100" cy="100" rx="50" ry="62" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 5"/>
+          <rect x="92" y="75" width="16" height="50" rx="2" fill="#d9a05b" stroke="#92400e" stroke-width="1.5"/>
+          <line x1="100" y1="84" x2="${z.x*2}" y2="${z.y*2}" stroke="#ef4444" stroke-width="5.5" stroke-linecap="round"/>
+          <circle cx="${z.x*2}" cy="${z.y*2}" r="9" fill="#dc2626" stroke="#fff" stroke-width="2.5"/>
+          <text x="100" y="168" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="Barlow Condensed,sans-serif">${z.label}</text>
+        </svg>`;
+    }
+
+    function renderLive(el) {
+      const l = lgObj();
+      const s1 = getP1()[state.strikerIdx] || getP1()[0], s2 = getP1()[state.nonStrikerIdx] || getP1()[1];
+      const b1 = ensureStat(state.batStats, state.strikerIdx, { r: 0, b: 0, f: 0, s: 0 });
+      const b2 = ensureStat(state.batStats, state.nonStrikerIdx, { r: 0, b: 0, f: 0, s: 0 });
+      const bwP = getP2()[state.bowlerIdx] || getP2()[6];
+      const bw = ensureStat(state.bowlStats, state.bowlerIdx, { o: 0, r: 0, w: 0, m: 0 });
+      const crr = state.legalBalls > 0 ? ((state.runs/state.legalBalls)*6).toFixed(2) : "0.00";
+      const sr1 = b1.b > 0 ? ((b1.r/b1.b)*100).toFixed(2) : "0.00";
+      const sr2 = b2.b > 0 ? ((b2.r/b2.b)*100).toFixed(2) : "0.00";
+      const eco = bw.o > 0 ? ((bw.r/bw.o)*6).toFixed(1) : "0.0";
+      const pR = b1.r + b2.r, pB = b1.b + b2.b;
+      const cc = c => c==="4"?"c-4":c==="6"?"c-6":c==="W"?"c-W":c==="Ov"?"c-ov":(c==="wd"||c==="nb"?"c-ext":"c-0");
+
+      el.innerHTML = `
+        <div class="live-grid">
+          <div class="live-top">
+            <div class="live-left">
+              <div class="orange-bar" style="display:grid;grid-template-columns:36% 12% 14% 9% 9% 20%;align-items:center;padding:0 0.8cqw;font-size:2.35cqw;">
+                <span>BATSMAN</span><span style="text-align:center;">R</span><span style="text-align:center;">B</span><span style="text-align:center;">4S</span><span style="text-align:center;">6S</span><span style="text-align:right;">S.R</span>
+              </div>
+              <div class="blue-r1 striker-mark" style="display:grid;grid-template-columns:36% 12% 14% 9% 9% 20%;align-items:center;padding:0 0.8cqw;">
+                <span style="font-size:2.9cqw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s1.n} 🏏</span>
+                <span class="tabnum" style="text-align:center;font-size:4.6cqw;font-weight:800;">${b1.r}</span>
+                <span class="tabnum" style="text-align:center;font-size:3.2cqw;font-weight:700;">(${b1.b})</span>
+                <span class="tabnum" style="text-align:center;font-size:3.5cqw;font-weight:800;">${b1.f}</span>
+                <span class="tabnum" style="text-align:center;font-size:3.5cqw;font-weight:800;">${b1.s}</span>
+                <span class="tabnum" style="text-align:right;font-size:3.1cqw;font-weight:800;">${sr1}</span>
+              </div>
+              <div class="blue-r2" style="display:grid;grid-template-columns:36% 12% 14% 9% 9% 20%;align-items:center;padding:0 0.8cqw;">
+                <span style="font-size:2.9cqw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s2.n}</span>
+                <span class="tabnum" style="text-align:center;font-size:4.6cqw;font-weight:800;">${b2.r}</span>
+                <span class="tabnum" style="text-align:center;font-size:3.2cqw;font-weight:700;">(${b2.b})</span>
+                <span class="tabnum" style="text-align:center;font-size:3.5cqw;font-weight:800;">${b2.f}</span>
+                <span class="tabnum" style="text-align:center;font-size:3.5cqw;font-weight:800;">${b2.s}</span>
+                <span class="tabnum" style="text-align:right;font-size:3.1cqw;font-weight:800;">${sr2}</span>
+              </div>
+              <div class="maroon-bar">${state.toss || l.toss}</div>
+              <div class="orange-bar" style="display:grid;grid-template-columns:34% 10% 9% 8% 12% 27%;align-items:center;padding:0 0.8cqw;font-size:1.95cqw;">
+                <span>⚪ BOWLER</span><span style="text-align:center;">Ov</span><span style="text-align:center;">R</span><span style="text-align:center;">W</span><span style="text-align:center;">ECO</span><span style="text-align:center;">PARTNERSHIP</span>
+              </div>
+              <div class="blue-r1" style="display:grid;grid-template-columns:34% 10% 9% 8% 12% 27%;align-items:center;padding:0 0.8cqw;">
+                <span style="font-size:2.55cqw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${bwP.n}</span>
+                <span class="tabnum" style="text-align:center;font-size:3cqw;font-weight:800;">${fmtOv(bw.o)}</span>
+                <span class="tabnum" style="text-align:center;font-size:3cqw;font-weight:800;">${bw.r}</span>
+                <span class="tabnum" style="text-align:center;font-size:3cqw;font-weight:800;">${bw.w}</span>
+                <span class="tabnum" style="text-align:center;font-size:3cqw;font-weight:800;">${eco}</span>
+                <span class="tabnum" style="text-align:center;font-size:3.1cqw;font-weight:800;color:#fde047;">${pR}(${pB})</span>
+              </div>
+              <div class="ticker-bar"><div class="ticker-track"><span style="padding:0 3cqw;">LAST WKT: ${state.lastWkt} • ${team1().short} VS ${team2().short} • CRR: ${crr}</span><span style="padding:0 3cqw;">LAST WKT: ${state.lastWkt} • ${team1().short} VS ${team2().short} • CRR: ${crr}</span></div></div>
+              <div class="info-bar">4s: <span style="color:#fde047;margin:0 0.6cqw;">${state.fours}</span> | 6s: <span style="color:#fde047;margin:0 0.6cqw;">${state.sixes}</span> &nbsp; ${team1().short} VS ${team2().short} • ${l.series}</div>
+            </div>
+            <div class="live-right">
+              <div class="crr-hdr tabnum">CRR: ${crr}</div>
+              <div class="ground-box">
+                <div class="hand-badge">${s1.r.includes("LHB")?"LEFT<br/>HAND":"RIGHT<br/>HAND"}</div>
+                ${groundSvg(state.lastShotIdx)}
+              </div>
+            </div>
+          </div>
+          <div class="balls-strip">
+            <span style="font-size:2.3cqw;font-weight:800;color:#fde047;margin-right:0.6cqw;flex-shrink:0;">LIVE</span>
+            ${state.recent.map((c,i)=>`<span class="bchip ${cc(c)} ${i===state.recent.length-1?'latest':''}">${c}</span>`).join("")}
+          </div>
+        </div>`;
+    }
+
+    function renderPartnership(el) {
+      const s1 = getP1()[state.strikerIdx] || getP1()[0], s2 = getP1()[state.nonStrikerIdx] || getP1()[1];
+      const b1 = ensureStat(state.batStats, state.strikerIdx, { r: 30, b: 14 });
+      const b2 = ensureStat(state.batStats, state.nonStrikerIdx, { r: 30, b: 16 });
+      const totR = b1.r + b2.r, totB = b1.b + b2.b, pct = totR > 0 ? (b1.r/totR)*100 : 50;
+      const circ = 2*Math.PI*42, d1 = (pct/100)*circ;
+      el.innerHTML = `
+        <div style="width:100%;height:100%;background:radial-gradient(circle,#0b4ea8,#020f2b);display:flex;align-items:center;justify-content:center;padding:2.5cqw;">
+          <div style="width:94%;border:0.25cqw solid #e2e8f0;border-radius:1cqw;overflow:hidden;">
+            <div style="background:linear-gradient(90deg,var(--t1-c),#041d4f,var(--t2-c));text-align:center;font-size:3.8cqw;font-weight:800;padding:0.6cqw;border-bottom:0.2cqw solid #fff;">PARTNERSHIP</div>
+            <div style="background:#05286e;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:3cqw 2cqw;gap:1.5cqw;">
+              <div style="text-align:center;">
+                <div style="background:#c2410c;padding:0.5cqw 1cqw;border-radius:0.5cqw;font-size:2.9cqw;font-weight:800;">${s1.n}</div>
+                <div style="font-size:1.7cqw;color:#cbd5e1;margin-top:1.2cqw;">CONTRIBUTION</div>
+                <div class="tabnum" style="font-size:5.2cqw;font-weight:800;color:#fde047;">${b1.r} (${b1.b})</div>
+              </div>
+              <div style="position:relative;width:19cqw;height:19cqw;display:flex;align-items:center;justify-content:center;">
+                <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg);">
+                  <circle cx="50" cy="50" r="42" fill="#02102b" stroke="#ef4444" stroke-width="11"/>
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="#facc15" stroke-width="11" stroke-dasharray="${d1} ${circ}"/>
+                </svg>
+                <div style="position:absolute;text-align:center;"><div class="tabnum" style="font-size:5cqw;font-weight:800;line-height:0.9;">${totR}</div><div class="tabnum" style="font-size:2.3cqw;color:#fde047;font-weight:700;">(${totB})</div></div>
+              </div>
+              <div style="text-align:center;">
+                <div style="background:#1d4ed8;padding:0.5cqw 1cqw;border-radius:0.5cqw;font-size:2.9cqw;font-weight:800;">${s2.n}</div>
+                <div style="font-size:1.7cqw;color:#cbd5e1;margin-top:1.2cqw;">CONTRIBUTION</div>
+                <div class="tabnum" style="font-size:5.2cqw;font-weight:800;">${b2.r}*(${b2.b})</div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderPlaying11(el) {
+      const tm = state.p11Side === 1 ? team1() : team2();
+      const ps = state.p11Side === 1 ? getP1() : getP2();
+      const row = (p, i) => `<div style="background:linear-gradient(180deg,#0a4ec4,#073282);border:0.15cqw solid #93c5fd;border-radius:0.4cqw;display:flex;align-items:center;justify-content:space-between;padding:0 1.2cqw;">
+        <div style="display:flex;align-items:center;gap:0.9cqw;"><span style="background:#facc15;color:#0f172a;font-size:2cqw;font-weight:900;min-width:2.8cqw;text-align:center;border-radius:0.3cqw;">${i+1}</span><span style="font-size:2.5cqw;font-weight:800;">${p.n.toUpperCase()}</span></div>
+        <span style="font-size:1.55cqw;color:#fde047;font-weight:800;">${p.r}</span>
+      </div>`;
+      el.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(180deg,#052c7a,#021238);padding:1.2cqw;display:grid;grid-template-rows:13% 87%;gap:0.9cqw;">
+        <div style="background:#0b4ec4;border:0.18cqw solid #fff;border-radius:0.5cqw;display:flex;align-items:center;justify-content:space-between;padding:0 1.4cqw;">
+          <span style="font-size:3cqw;font-weight:800;">${tm.name} PLAYING 11</span>
+          <div style="display:flex;gap:0.6cqw;">
+            <button id="p1sw" type="button" style="padding:0.25cqw 1cqw;border:none;border-radius:0.4cqw;background:${state.p11Side===1?'#facc15':'#1e293b'};color:${state.p11Side===1?'#0f172a':'#fff'};font-size:1.6cqw;font-weight:800;cursor:pointer;">${team1().short}</button>
+            <button id="p2sw" type="button" style="padding:0.25cqw 1cqw;border:none;border-radius:0.4cqw;background:${state.p11Side===2?'#facc15':'#1e293b'};color:${state.p11Side===2?'#0f172a':'#fff'};font-size:1.6cqw;font-weight:800;cursor:pointer;">${team2().short}</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1cqw;">
+          <div style="display:grid;grid-template-rows:repeat(6,1fr);gap:0.55cqw;">${ps.slice(0,6).map((p,i)=>row(p,i)).join("")}</div>
+          <div style="display:grid;grid-template-rows:repeat(6,1fr);gap:0.55cqw;">${ps.slice(6,11).map((p,i)=>row(p,i+6)).join("")}</div>
+        </div>
+      </div>`;
+      el.querySelector("#p1sw").onclick = () => { state.p11Side = 1; render(); };
+      el.querySelector("#p2sw").onclick = () => { state.p11Side = 2; render(); };
+    }
+
+    function renderBowling(el) {
+      const cards = [6,8,9,10,4,5].map(idx => {
+        const p = getP2()[idx] || getP2()[0], st = ensureStat(state.bowlStats, idx, { o: 6, r: 10, w: 0, m: 0 });
+        const eco = st.o > 0 ? ((st.r/st.o)*6).toFixed(2) : "0.00";
+        return `<div style="background:linear-gradient(90deg,#073994,#0949b8 48%,#cfa62c);border:0.16cqw solid #facc15;border-radius:0.4cqw;display:flex;justify-content:space-between;align-items:center;padding:0 1.2cqw;">
+          <div><div style="font-size:2.55cqw;font-weight:800;">${p.n.toUpperCase()}</div><div style="font-size:1.5cqw;color:#fde68a;font-weight:700;">ECONOMY: ${eco} &nbsp; MAIDENS: ${st.m}</div></div>
+          <div style="text-align:right;" class="tabnum"><div style="font-size:3.5cqw;font-weight:800;line-height:0.9;">${st.w}-${st.r}</div><div style="font-size:1.8cqw;color:#fef08a;font-weight:800;">${fmtOv(st.o)}</div></div>
+        </div>`;
+      }).join("");
+      el.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(90deg,#052c7a,#0a3b96,#8c6d14);padding:1.2cqw;display:grid;grid-template-rows:10% 76% 14%;gap:0.7cqw;">
+        <div style="text-align:center;font-size:2.4cqw;font-weight:800;">BOWLING SCORECARD • ${team2().name}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8cqw;">${cards}</div>
+        <div style="background:#041d4f;border:0.16cqw solid #facc15;display:flex;justify-content:space-between;align-items:center;padding:0 1.2cqw;font-size:1.9cqw;font-weight:800;">
+          <span>FOW: ${state.fow.map(f=>`${f.s} (${f.o})`).join(" • ")}</span><span style="color:#fde047;">EXTRAS: ${state.extras}</span>
+        </div>
+      </div>`;
+    }
+
+    function renderVenue(el) {
+      el.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(135deg,#04152f,#08274d);padding:1.8cqw;display:grid;grid-template-rows:16% 84%;gap:1cqw;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.2cqw solid #38bdf8;"><span style="font-size:3.6cqw;font-weight:800;">WEATHER &amp; VENUE</span><span style="font-size:2cqw;color:#7dd3fc;font-weight:700;">${lgObj().stadium}</span></div>
+        <div style="display:grid;grid-template-columns:36% 64%;gap:2cqw;">
+          <div style="background:#0b2347;border:0.16cqw solid #38bdf8;border-radius:0.8cqw;padding:1.5cqw;display:flex;flex-direction:column;justify-content:center;text-align:center;">
+            <div style="font-size:2.6cqw;font-weight:800;color:#fde047;">Mostly Cloudy</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);margin-top:2cqw;">
+              <div><div style="font-size:3.2cqw;font-weight:800;color:#7dd3fc;">27°C</div><div style="font-size:1.4cqw;">Temp</div></div>
+              <div><div style="font-size:3.2cqw;font-weight:800;color:#7dd3fc;">28%</div><div style="font-size:1.4cqw;">Humidity</div></div>
+              <div><div style="font-size:3.2cqw;font-weight:800;color:#7dd3fc;">0%</div><div style="font-size:1.4cqw;">Rain</div></div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1.2cqw;align-content:center;">
+            <div><div style="font-size:3.8cqw;font-weight:800;color:#38bdf8;">6</div><div style="font-size:1.7cqw;">Matches</div></div>
+            <div><div style="font-size:3.8cqw;font-weight:800;color:#38bdf8;">4/6</div><div style="font-size:1.7cqw;">Bat-first wins</div></div>
+            <div><div style="font-size:3.8cqw;font-weight:800;color:#38bdf8;">2/6</div><div style="font-size:1.7cqw;">Chasing wins</div></div>
+            <div><div style="font-size:3.4cqw;font-weight:800;color:#fde047;">186</div><div style="font-size:1.7cqw;">1st-inn avg</div></div>
+            <div><div style="font-size:3.4cqw;font-weight:800;color:#fde047;">146</div><div style="font-size:1.7cqw;">2nd-inn avg</div></div>
+            <div><div style="font-size:3.4cqw;font-weight:800;color:#fde047;">228/5</div><div style="font-size:1.7cqw;">Highest total</div></div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function renderVs(el) {
+      el.innerHTML = `<div style="width:100%;height:100%;display:grid;grid-template-rows:82% 18%;background:linear-gradient(125deg,var(--t1-c),#15803d,var(--t2-c));">
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 4cqw;">
+          <div style="text-align:center;"><div class="flag-orbit" style="width:16cqw;height:16cqw;margin:0 auto;"><span class="flag-svg-wrap">${teamCrestSVG(team1().short,team1().color,team1().dark,team1().short)}</span></div><div style="margin-top:1cqw;background:#0b49be;border:0.2cqw solid #fff;border-radius:0.8cqw;padding:0.4cqw 2cqw;font-size:2.8cqw;font-weight:800;color:#fde047;">${team1().name}</div></div>
+          <div style="text-align:center;"><div style="background:#ea580c;border:0.2cqw solid #fff;border-radius:0.6cqw;padding:0.3cqw 1.6cqw;font-size:2.4cqw;font-weight:800;">🔴 LIVE</div><div style="font-size:11cqw;font-weight:800;font-style:italic;line-height:0.88;color:#facc15;text-shadow:0 0.6cqw 0 #000;">VS</div></div>
+          <div style="text-align:center;"><div class="flag-orbit rev" style="width:16cqw;height:16cqw;margin:0 auto;"><span class="flag-svg-wrap">${teamCrestSVG(team2().short,team2().color,team2().dark,team2().short)}</span></div><div style="margin-top:1cqw;background:#1d4ed8;border:0.2cqw solid #fff;border-radius:0.8cqw;padding:0.4cqw 2cqw;font-size:2.8cqw;font-weight:800;color:#fde047;">${team2().name}</div></div>
+        </div>
+        <div style="background:#041d4f;border-top:0.3cqw solid #facc15;display:flex;align-items:center;justify-content:center;font-size:4.2cqw;font-weight:800;color:#fde047;">${team1().short} VS ${team2().short} • ${lgObj().series}</div>
+      </div>`;
+    }
+
+    function renderH2H(el) {
+      el.innerHTML = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(125deg,var(--t1-c),#041d4f,var(--t2-c));">
+        <div style="width:66%;background:#fff;border-radius:1.2cqw;overflow:hidden;border:0.4cqw solid #e2e8f0;text-align:center;color:#0f172a;">
+          <div style="background:#041d4f;color:#fff;font-size:2.6cqw;font-weight:800;padding:0.5cqw;">HEAD-TO-HEAD</div>
+          <div style="font-size:7cqw;font-weight:800;line-height:0.95;padding:0.8cqw 0;">34</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;color:#fff;">
+            <div style="background:var(--t1-c);padding:1.2cqw;"><div style="font-size:5.6cqw;font-weight:800;line-height:0.9;">24</div><div style="font-size:1.8cqw;font-weight:800;">${team1().name} WON</div></div>
+            <div style="background:var(--t2-c);padding:1.2cqw;"><div style="font-size:5.6cqw;font-weight:800;line-height:0.9;">9</div><div style="font-size:1.8cqw;font-weight:800;">${team2().name} WON</div></div>
+          </div>
+          <div style="padding:0.6cqw;font-size:2.2cqw;font-weight:800;color:#041d4f;">1 NO RESULT</div>
+        </div>
+      </div>`;
+    }
+
+    function renderSummary(el) {
+      el.innerHTML = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#0284c7,#041d4f);text-align:center;">
+        <div style="font-size:3.6cqw;font-weight:800;">${team1().name} VS ${team2().name}</div>
+        <div style="font-size:10cqw;font-weight:800;line-height:0.92;margin:1cqw 0;">${state.runs}/${state.wickets} (${fmtOv(state.legalBalls)})</div>
+        <div style="background:#041d4f;border:0.25cqw solid #facc15;border-radius:0.8cqw;padding:0.6cqw 3cqw;font-size:3.2cqw;font-weight:800;color:#fde047;">${lgObj().series}</div>
+      </div>`;
+    }
+
+    function render() {
+      const t1 = team1(), t2 = team2(), l = lgObj();
+      const rs = document.documentElement.style;
+      rs.setProperty("--t1-c", t1.color); rs.setProperty("--t1-d", t1.dark);
+      rs.setProperty("--t2-c", t2.color); rs.setProperty("--t2-d", t2.dark);
+
+      document.getElementById("ribbonL").textContent = state.apiT1Name || t1.name;
+      document.getElementById("ribbonR").textContent = state.apiT2Name || t2.name;
+      document.getElementById("hdrScore").textContent = `${state.runs}/${state.wickets}`;
+      document.getElementById("hdrOv").textContent = fmtOv(state.legalBalls);
+      document.getElementById("flagWrap1").innerHTML = teamCrestSVG(t1.short, t1.color, t1.dark, t1.short);
+      document.getElementById("flagWrap2").innerHTML = teamCrestSVG(t2.short, t2.color, t2.dark, t2.short);
+      const bl = Math.max(0, l.overs*6 - state.legalBalls);
+      document.getElementById("midL1").textContent = `TARGET: ${state.target}`;
+      document.getElementById("midL2").textContent = `RRR: ${bl>0?(((state.target-state.runs)/bl)*6).toFixed(2):"0.00"}`;
+
+      document.getElementById("leagueRow").innerHTML = LEAGUES.map(x => `<button data-lg="${x.id}" class="ui-btn ${x.id===state.leagueId?'active':''}" type="button" style="flex-shrink:0;">${x.label}</button>`).join("");
+      document.querySelectorAll("[data-lg]").forEach(b => b.onclick = () => { state.leagueId = b.dataset.lg; state.t1Idx = 0; state.t2Idx = 1; state.apiT1Name = ""; state.apiT2Name = ""; syncTeamSquads(true); render(); toast("टीम व खिलाड़ी अपडेट हो गए!"); });
+      document.getElementById("selT1").innerHTML = l.teams.map((t,i)=>`<option value="${i}" ${i===state.t1Idx?'selected':''}>${t.name} (${t.short})</option>`).join("");
+      document.getElementById("selT2").innerHTML = l.teams.map((t,i)=>`<option value="${i}" ${i===state.t2Idx?'selected':''}>${t.name} (${t.short})</option>`).join("");
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === state.tab));
+
+      const body = document.getElementById("tvBody");
+      if (state.tab === "live") renderLive(body);
+      else if (state.tab === "partnership") renderPartnership(body);
+      else if (state.tab === "playing11") renderPlaying11(body);
+      else if (state.tab === "bowling") renderBowling(body);
+      else if (state.tab === "venue") renderVenue(body);
+      else if (state.tab === "vs") renderVs(body);
+      else if (state.tab === "h2h") renderH2H(body);
+      else if (state.tab === "summary") renderSummary(body);
+    }
+
+    function renderProvList() {
+      let rem = 0, max = 0;
+      document.getElementById("provList").innerHTML = API_PROVIDERS.map(p => {
+        const k = state.apiKeys[p.id] || "", used = state.apiQuota.used[p.id] || 0, lim = getLim(p);
+        if (k) rem += Math.max(0, lim - used); max += lim;
+        return `<div style="background:#020617;border:1px solid #334155;border-radius:8px;padding:7px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;">
+            <a href="${p.url}" target="_blank" rel="noopener noreferrer" style="color:#fde047;font-weight:800;text-decoration:none;">${p.name} ↗</a>
+            <span style="color:#4ade80;font-weight:700;">${used}/${lim}</span>
+          </div>
+          <input data-pk="${p.id}" type="password" value="${k.replace(/"/g,'&quot;')}" placeholder="यहाँ API Key पेस्ट करें..." style="width:100%;padding:5px 8px;border-radius:6px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:11px;" />
+        </div>`;
+      }).join("");
+      document.getElementById("quotaTotal").textContent = `${rem.toLocaleString("en-IN")} / ${max.toLocaleString("en-IN")}`;
+      document.getElementById("bbBonusChk").checked = state.bbGithubBonus;
+      document.getElementById("pollSel").value = String(state.pollSeconds);
+      document.getElementById("filterInp").value = state.matchFilter;
+    }
+
+    async function fetchNext(showMsg) {
+      const msg = document.getElementById("apiMsg");
+      let lastErr = "";
+      for (const p of API_PROVIDERS) {
+        const k = (state.apiKeys[p.id] || "").trim();
+        if (!k || state.apiQuota.exhausted[p.id] || (state.apiQuota.used[p.id]||0) >= getLim(p)) continue;
+        let url = "", headers = {};
+        if (p.id === "cricketdata") url = `https://api.cricapi.com/v1/cricScore?apikey=${encodeURIComponent(k)}`;
+        else if (p.id === "bigballs") { url = "https://api.bigballsdata.com/v1/cricket/matches"; headers = { "Authorization": `Bearer ${k}`, "X-API-Key": k }; }
+        else if (p.id === "sportsapipro") { url = "https://api.sportsapipro.com/v2/cricket/api/matches/live"; headers = { "X-API-Key": k }; }
+        else if (p.id === "highlightly") { url = "https://cricket.highlightly.net/matches?limit=10"; headers = { "x-rapidapi-key": k }; }
+        else if (p.id === "rapidapi") { url = "https://cricket-live-line1.p.rapidapi.com/liveMatches"; headers = { "x-rapidapi-key": k }; }
+        state.apiQuota.used[p.id] = (state.apiQuota.used[p.id]||0) + 1;
+        saveStorage();
+        try {
+          const res = await fetch(url, { headers });
+          if (res.status === 429) { state.apiQuota.exhausted[p.id] = true; saveStorage(); throw new Error("Limit 429"); }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const d = await res.json();
+          state.activeProvider = p.id;
+          const list = Array.isArray(d.data)?d.data:(Array.isArray(d.matches)?d.matches:(Array.isArray(d.typeMatches)?d.typeMatches:[]));
+          state.liveMatches = list;
+          const t = getTeams();
+          const m = list.find(x => state.selectedMatchId && (x.id||x.matchId||x.name) === state.selectedMatchId)
+                 || list.find(x => matchMatchesTeams(x, t.t1, t.t2, state.matchFilter))
+                 || null;
+          renderLiveMatchesBox();
+          if (m) {
+            applyApiMatch(m);
+            if (showMsg) { msg.style.background="rgba(34,197,94,0.2)"; msg.style.color="#86efac"; msg.textContent=`कनेक्ट: ${p.name} • मैच मिल गया! (${list.length} लाइव मैच)`; msg.classList.remove("hidden"); }
+          } else {
+            render();
+            if (showMsg) { msg.style.background="rgba(245,158,11,0.22)"; msg.style.color="#fde68a"; msg.textContent=`कनेक्ट: ${p.name} • ${t.t1.short} vs ${t.t2.short} का लाइव मैच नहीं मिला। नीचे लिस्ट से मैच चुनें (${list.length} उपलब्ध)।`; msg.classList.remove("hidden"); }
+          }
+          return true;
+        } catch (err) { lastErr = `${p.name}: ${err.message}`; }
+      }
+      if (showMsg) { msg.style.background="rgba(245,158,11,0.2)"; msg.style.color="#fde68a"; msg.textContent = lastErr || "पहले अपनी API Key सेव करें।"; msg.classList.remove("hidden"); }
+      return false;
+    }
+
+    function enterFull(prism) {
+      const sw = document.getElementById("stageWrap");
+      sw.classList.add("landscape-lock", "force-rotate");
+      document.body.classList.toggle("prism-clean", Boolean(prism));
+      if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    }
+
+    function init() {
+      loadStorage(); render();
+      document.getElementById("selT1").onchange = e => { state.t1Idx = Number(e.target.value); state.apiT1Name = ""; state.apiT2Name = ""; syncTeamSquads(true); render(); toast("टीम 1 बदल गई • पुराने नाम हट गए"); };
+      document.getElementById("selT2").onchange = e => { state.t2Idx = Number(e.target.value); state.apiT1Name = ""; state.apiT2Name = ""; syncTeamSquads(true); render(); toast("टीम 2 बदल गई • पुराने नाम हट गए"); };
+      document.getElementById("swapTeamsBtn").onclick = () => { [state.t1Idx, state.t2Idx] = [state.t2Idx, state.t1Idx]; [state.p1, state.p2] = [state.p2, state.p1]; render(); };
+      document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+      document.getElementById("flagBtn1").onclick = () => { state.p11Side = 1; state.tab = "playing11"; render(); };
+      document.getElementById("flagBtn2").onclick = () => { state.p11Side = 2; state.tab = "playing11"; render(); };
+      document.getElementById("hdrLeft").onclick = () => { state.p11Side = 1; state.tab = "playing11"; render(); };
+      document.getElementById("hdrRight").onclick = () => { state.p11Side = 2; state.tab = "playing11"; render(); };
+      document.querySelectorAll(".b-btn").forEach(b => b.onclick = () => applyBall(b.dataset.b));
+
+      document.getElementById("rotateBtn").onclick = () => enterFull(false);
+      document.getElementById("prismBtn").onclick = () => { enterFull(true); toast("PRISM Clean Mode चालू!"); };
+      document.getElementById("exitBtn").onclick = () => {
+        document.getElementById("stageWrap").classList.remove("landscape-lock", "force-rotate");
+        document.body.classList.remove("prism-clean");
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      };
+      document.getElementById("autoCycleBtn").onclick = e => {
+        state.autoCycle = !state.autoCycle;
+        e.target.textContent = `↻ Over Auto-Cycle: ${state.autoCycle ? "ON" : "OFF"}`;
+        e.target.classList.toggle("active", state.autoCycle);
+      };
+      document.getElementById("okLiveBtn").onclick = async () => {
+        if (state.liveActive) { state.liveActive = false; clearInterval(state.liveTimer); document.getElementById("okLiveBtn").textContent = "✓ OK • LIVE चालू करें"; document.getElementById("statusPill").textContent = "PAUSED"; return; }
+        if (!hasKey()) { renderProvList(); document.getElementById("apiModal").classList.remove("hidden"); toast("पहले API Key पेस्ट करें।"); return; }
+        state.liveActive = true; document.getElementById("okLiveBtn").textContent = "⏸ LIVE रोकें"; document.getElementById("statusPill").textContent = "LIVE ACTIVE";
+        await fetchNext(false);
+        state.liveTimer = setInterval(() => { if (state.liveActive) fetchNext(false); }, Math.max(15, state.pollSeconds)*1000);
+      };
+      document.getElementById("autoBallBtn").onclick = e => {
+        if (state.autoBallTimer) { clearInterval(state.autoBallTimer); state.autoBallTimer = null; e.target.textContent = "▶ Auto Ball"; return; }
+        const pool = ["0","1","1","2","4","6","0","1","W","wd"];
+        e.target.textContent = "⏸ Stop Auto";
+        state.autoBallTimer = setInterval(() => applyBall(pool[Math.floor(Math.random()*pool.length)]), 2000);
+      };
+      document.getElementById("swapBtn").onclick = () => { [state.strikerIdx, state.nonStrikerIdx] = [state.nonStrikerIdx, state.strikerIdx]; render(); };
+      document.getElementById("innBtn").onclick = () => { state.target = state.runs+1; state.runs=0; state.wickets=0; state.legalBalls=0; state.recent=[]; render(); };
+      document.getElementById("undoBtn").onclick = () => { if (state.history.length) { Object.assign(state, JSON.parse(state.history.pop())); render(); } };
+      document.getElementById("resetBtn").onclick = () => { clearInterval(state.autoBallTimer); state.autoBallTimer=null; state.runs=0; state.wickets=0; state.legalBalls=0; state.recent=[]; render(); };
+      document.getElementById("pasteBtn").onclick = () => {
+        const m = document.getElementById("quickPaste").value.match(/(\d{1,3})\s*[\/-]\s*(\d{1,2})(?:\s*\(?(\d{1,3})(?:\.(\d))?\)?)?/);
+        if (!m) return toast("उदाहरण: 152/3 (16.4)");
+        state.runs=Number(m[1]); state.wickets=Math.min(10,Number(m[2])); if (m[3]) state.legalBalls=Number(m[3])*6+(m[4]?Math.min(5,Number(m[4])):0);
+        render(); toast("स्कोर अपडेट!");
+      };
+      document.getElementById("apiBtn").onclick = () => { renderProvList(); document.getElementById("apiModal").classList.remove("hidden"); };
+      document.getElementById("closeApiBtn").onclick = () => document.getElementById("apiModal").classList.add("hidden");
+      document.getElementById("bbBonusChk").onchange = e => { state.bbGithubBonus=e.target.checked; saveStorage(); renderProvList(); };
+      document.getElementById("saveApiBtn").onclick = async () => {
+        document.querySelectorAll("[data-pk]").forEach(i => state.apiKeys[i.dataset.pk] = i.value.trim());
+        state.pollSeconds = Number(document.getElementById("pollSel").value)||45;
+        state.matchFilter = document.getElementById("filterInp").value.trim();
+        saveStorage(); await fetchNext(true); renderProvList();
+      };
+      document.getElementById("resetQuotaBtn").onclick = () => { state.apiQuota={date:todayKey(),used:{},exhausted:{}}; saveStorage(); renderProvList(); toast("काउंटर रीसेट!"); };
+      document.getElementById("clearApiBtn").onclick = () => { state.apiKeys={bigballs:"",sportsapipro:"",cricketdata:"",highlightly:"",rapidapi:""}; saveStorage(); renderProvList(); toast("Keys हटा दी गईं।"); };
+
+      if (new URLSearchParams(location.search).get("prism") === "1") enterFull(true);
+    }
+    init();
+  </script>
+</body>
+</html>
